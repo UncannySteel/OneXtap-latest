@@ -1,9 +1,6 @@
 // ONEXTAP_SYNC_DATA { payload } → { success }
 //
-// The dashboard pushes its active profile here after a save. Since 1.0.2.
-// 1.0.2 wrote the payload to `user_profile` only and always said success, so
-// the website never reads "synced" from this reply alone (it asks
-// ONEXTAP_HELLO for `profile-sync` first).
+// The dashboard pushes its active profile here after a save.
 
 import { fileSyncedProfile } from '../profileSync.js';
 

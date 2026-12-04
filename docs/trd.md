@@ -106,14 +106,16 @@ an `externally_connectable` origin). The kind may arrive as `type` or
 
 | Message | Payload | Reply |
 |---|---|---|
-| `ONEXTAP_HELLO` | `{}` | `{ version, protocol: 2, capabilities }` — absent in 1.0.2, which answers "Unknown action" |
+| `ONEXTAP_HELLO` | `{}` | `{ version, protocol: 2, capabilities }` |
 | `ONEXTAP_SYNC_DATA` | `{ payload }` | `{}` — files `payload` into `onextap_profiles` and writes `storage.local.user_profile` |
-| `PARSE_RESUME` | `{ data: { fileData, fileName, fileType, token } }` | `{ data }` — proxies `POST /api/parse-resume`; kept for old sites, the website no longer sends it |
-| `SCRAPE_ACTIVE_TAB` | — | `{ context: { company, description } }` |
-| `GENERATE_IMPROVED_ANSWER` | `{ data: { token, ...body } }` | `{ text }` — proxies `POST /api/answer-vault/generate` |
+| `ONEXTAP_GET_PROFILES` | `{}` | `{ onextap_profiles, user_profile }` — the restore after Log out (1.0.6) |
+| `OPEN_COVER_CUSTOMIZER`, `GET_COVER_HANDOFF` | | the job-page button's handoff |
+| `ONEXTAP_WIPE_LOCAL` | `{}` | `{ removed }` — after the account is deleted |
 
-The worker holds no Supabase session; `token` is the caller's JWT. Listeners
-`return true` to keep the response port open across the async handler.
+The worker makes no API calls and holds no session. Listeners `return true`
+to keep the response port open across the async handler. Since 1.0.6 it no
+longer answers 1.0.2's `PARSE_RESUME`, `SCRAPE_ACTIVE_TAB` or
+`GENERATE_IMPROVED_ANSWER`.
 
 ### 3.2 `chrome.tabs` messaging → content script
 
@@ -140,18 +142,13 @@ verified by `requireAuth` calling `supabaseAdmin.auth.getUser(token)`.
 |---|---|---|---|
 | GET | `/api/me` | — | `{ id, email, displayName, credits, isPremium, subscriptionStatus, premiumSince, createdAt }` |
 | GET | `/api/credits` | — | `{ credits, isPremium }` (sent `no-store`) |
-| POST | `/api/credits/deduct` | — | `{ success, remaining }`; premium → `{ success, remaining: Infinity, isPremium: true }`; empty → `403` |
-| POST | `/api/credits/refund` | — | `{ success, remaining }` |
 | GET | `/api/verify-premium` | — | `{ isPremium, premiumSince?, subscriptionStatus? }` or `{ isPremium: false, reason }` |
-| POST | `/api/answer-vault/generate` | `{ question, draft, jobContext, vaultAnswers[], profileContext?, taskHint, styleHint, model, applicationType? }` | `{ text, answer, model, provider: 'groq', finishReason? }` |
+| POST | `/api/answer-vault/generate` | `{ question, kind, allowanceId?, draft, jobContext, vaultAnswers[], profileContext?, taskHint, styleHint, model, applicationType? }` | `{ text, answer, model, provider: 'groq', finishReason? }` |
 | POST | `/api/parse-resume` | `{ fileData (base64), fileName, fileType }` | `{ data: <structured profile>, text: <transcription> }` |
 | POST | `/api/create-checkout-session` | — | `{ url, sessionId }` |
 | POST | `/api/cancel-subscription` | — | `{ success }` |
 | POST | `/api/webhook` | raw Dodo event | `{ received: true }` |
 | GET | `/api/health` | — | `{ status: 'ok', timestamp }` |
-
-`/api/answer-vault/generate` also accepts a legacy `userPrompt` / `prompt`
-string instead of the structured body.
 
 **Error shape:** `{ error: "<message>" }` with a status of 400 (bad input),
 401 (auth), 403 (no credits), 500 (server/config) or 502 (upstream provider).
@@ -182,32 +179,24 @@ because the content script and older UI code read that shape.
 
 ### 4.2 Credits — server only
 
-Nothing client-side computes a balance. `POST /api/credits/deduct`:
-
-1. Read profile → premium short-circuits to `{ remaining: Infinity }`.
-2. `credits <= 0` → `403`.
-3. Write `credits - 1`.
-4. Insert the `credit_transactions` audit row.
-5. **If the audit insert fails, restore the old balance and return 500.**
-   Balance and audit log never diverge.
-
-Refund is the same shape in reverse. This is a read-modify-write without a
-transaction (see §9, R1).
+Nothing client-side computes a balance. The routes that cost a credit
+(`POST /api/answer-vault/generate`, `POST /api/jobs/explain`) spend it before
+calling the model, in one database function (`spend_generation()`,
+migration 007), and give it back if the generation fails. There is no deduct
+or refund route.
 
 ### 4.3 AI generation
 
 ```text
-Answer Studio ──► SCRAPE_ACTIVE_TAB ──► worker ──► executeScript(scrapeJobPage)
-      │                                                   │
-      │◄──────────── { company, description } ◄───────────┘
+Answer Studio / Cover Letter (job text pasted, or handed over by the job-page button)
       │
       ├─ build prompt: question + draft + jobContext(6000 chars)
       │  + profileContext + 3 best-matching vault answers
       │
       └──► POST /api/answer-vault/generate ──► Groq (model chain)
                      │
-                     ├─ success ──► deduct 1 credit (first generation only)
-                     └─ failure ──► no charge
+                     ├─ charged before the call (kind, allowanceId)
+                     └─ failure ──► the charge given back
 ```
 
 Server-side guards on the response: an empty result, fewer than 8 non-space
@@ -219,15 +208,11 @@ count mis-scores CJK text as one word.
 overlap with the question (words longer than 4 chars) and sends the top 3.
 The whole vault is never uploaded.
 
-### 4.4 Page scraping — two copies
+### 4.4 Page scraping
 
-`scrapeJobPage()` in `extension/background.js` and `scrapePageContext()` in
-`public/content.js` do the same job and cannot call each other: the first is
-serialised into the page by `chrome.scripting.executeScript({ func })` and so
-may not reference **anything** outside its own body; the second runs from an
-injected file. The content-script copy additionally matches
-school / university / essay markup. A selector fix in one usually belongs in
-the other.
+`scrapePageContext()` in `public/content.js` reads the company and the job
+description for the job-page button, school / university / essay markup
+included. Until 1.0.5 the worker held a second copy, `scrapeJobPage()`.
 
 Both: company from `og:site_name` → job-board selectors → last segment of
 `document.title`; description from whichever candidate selector yields the
@@ -257,7 +242,7 @@ most text, falling back to `document.body`; whitespace collapsed, capped at
 |---|---|
 | `storage` | Local profile + Supabase session |
 | `activeTab` | Access to the tab the user invoked the action on |
-| `scripting` | On-demand injection of `content.js` and `scrapeJobPage` |
+| `scripting` | On-demand injection of `content.js` |
 | `host_permissions` | onextap.com, and (dev builds only) the two localhost ports — API calls, not page access. 1.0.5 dropped the Supabase host: the extension never requested it |
 | `externally_connectable` | Lets the deployed dashboard message the extension directly |
 
@@ -363,6 +348,5 @@ is most likely to break:
 5. `server/load-env.js` stays the first import in `server/index.js`.
 6. The Dodo webhook stays registered before `express.json()`.
 7. Nothing calls `console.*` directly.
-8. `scrapeJobPage()` references nothing outside its own body.
-9. Profile data is never written to Supabase.
-10. No server secret gets a `VITE_*` name.
+8. Profile data is never written to Supabase.
+9. No server secret gets a `VITE_*` name.

@@ -2,7 +2,7 @@
 // The contract is docs/extension-protocol.md.
 //
 // One module per message, each a plain object:
-//   kind        the message's name, sent as `type` or `action` (both, as 1.0.2)
+//   kind        the message's name, sent as `type` or `action` (either)
 //   from        who may send it: 'site', 'popup', 'content' (./senders.js)
 //   capability  optional: what ONEXTAP_HELLO reports this build can do
 //   handle(msg, context) → the reply, { success: true, ... } or
@@ -15,26 +15,22 @@
 
 import { senderKind } from './senders.js';
 import syncData from './syncData.js';
-import parseResume from './parseResume.js';
-import scrapeActiveTab from './scrapeActiveTab.js';
-import generateImprovedAnswer from './generateImprovedAnswer.js';
 import hello from './hello.js';
 import openCoverCustomizer from './openCoverCustomizer.js';
 import getCoverHandoff from './getCoverHandoff.js';
 import wipeLocal from './wipeLocal.js';
+import getProfiles from './getProfiles.js';
+import setFormsPass from './setFormsPass.js';
 
 export const MESSAGES = [
-  // 1.0.2's four. Today's production website sends the first three, so their
-  // replies stay as they are (test/extension/workerCompat.test.js).
   syncData,
-  parseResume,
-  scrapeActiveTab,
-  generateImprovedAnswer,
-  // Protocol 2.
   hello,
   openCoverCustomizer,
   getCoverHandoff,
   wipeLocal,
+  // 1.0.6.
+  getProfiles,
+  setFormsPass,
 ];
 
 const BY_KIND = new Map(MESSAGES.map((m) => [m.kind, m]));
@@ -52,7 +48,7 @@ export const kindOf = (msg) => (msg && typeof msg === 'object' ? msg.type || msg
  * @param {chrome.runtime.MessageSender} sender
  * @param {'internal'|'external'} channel onMessage or onMessageExternal.
  * @param {{ runtimeId: string, origins: object[], log: object }} context
- *   Everything a handler needs (chrome, fetch, apiUrl, log, scrapeJobPage),
+ *   Everything a handler needs (chrome, dashboardUrl, log),
  *   plus what the sender check reads; background.js builds it once.
  * @returns {Promise<object>}
  */
@@ -63,9 +59,6 @@ export async function dispatch(msg, sender, channel, context) {
     const message = BY_KIND.get(kind);
     if (!message) {
       log.warn('unknown message kind', { kind });
-      // 1.0.2's words. The website reads "Unknown action" in reply to
-      // ONEXTAP_HELLO as a 1.0.2 install; a current build never sends it for
-      // a message it knows.
       return { success: false, error: `Unknown action: ${kind}` };
     }
 

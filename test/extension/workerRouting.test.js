@@ -1,7 +1,7 @@
 /**
  * The worker's registry and its sender checks (docs/extension-protocol.md):
  * who may send which message, ONEXTAP_HELLO, and the allowlist read from the
- * manifest. The replies of 1.0.2's four messages are workerCompat.test.js's.
+ * manifest.
  */
 import test, { before, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,10 +16,10 @@ const self = { runtimeId: EXTENSION_ID, origins: allowedOrigins(MANIFEST) };
 
 // ---------- The registry ----------
 
-test("the registry holds 1.0.2's four messages and protocol 2's, once each", () => {
+test('the registry holds each message once', () => {
   assert.deepEqual(MESSAGES.map((m) => m.kind).sort(), [
-    'GENERATE_IMPROVED_ANSWER', 'GET_COVER_HANDOFF', 'ONEXTAP_HELLO', 'ONEXTAP_SYNC_DATA', 'ONEXTAP_WIPE_LOCAL',
-    'OPEN_COVER_CUSTOMIZER', 'PARSE_RESUME', 'SCRAPE_ACTIVE_TAB',
+    'GET_COVER_HANDOFF', 'ONEXTAP_GET_PROFILES', 'ONEXTAP_HELLO', 'ONEXTAP_SET_FORMS_PASS',
+    'ONEXTAP_SYNC_DATA', 'ONEXTAP_WIPE_LOCAL', 'OPEN_COVER_CUSTOMIZER',
   ]);
 });
 
@@ -35,18 +35,17 @@ test('who may send what, as the protocol says', () => {
   const from = Object.fromEntries(MESSAGES.map((m) => [m.kind, [...m.from].sort()]));
   assert.deepEqual(from, {
     ONEXTAP_SYNC_DATA: ['site'],
-    PARSE_RESUME: ['site'],
-    SCRAPE_ACTIVE_TAB: ['popup', 'site'],
-    GENERATE_IMPROVED_ANSWER: ['popup'],
     ONEXTAP_HELLO: ['popup', 'site'],
     OPEN_COVER_CUSTOMIZER: ['content'],
     GET_COVER_HANDOFF: ['site'],
     ONEXTAP_WIPE_LOCAL: ['site'],
+    ONEXTAP_GET_PROFILES: ['site'],
+    ONEXTAP_SET_FORMS_PASS: ['site'],
   });
 });
 
-test("the capabilities are protocol 2's three: profile sync, the handoff and the wipe", () => {
-  assert.deepEqual([...CAPABILITIES], ['profile-sync', 'cover-handoff', 'wipe-local']);
+test("the capabilities: protocol 2's three (profile sync, the handoff, the wipe) and 1.0.6's profile read", () => {
+  assert.deepEqual([...CAPABILITIES], ['profile-sync', 'cover-handoff', 'wipe-local', 'profile-read', 'forms-pass']);
 });
 
 test('the kind is `type` or `action`', () => {
@@ -56,9 +55,9 @@ test('the kind is `type` or `action`', () => {
   assert.equal(kindOf('ONEXTAP_HELLO'), undefined);
 });
 
-test('MOUNT_COVER_BUTTON never reaches the worker: "Unknown action"', async () => {
-  // It goes from the popup to the content script.
-  for (const kind of ['MOUNT_COVER_BUTTON']) {
+test('MOUNT_COVER_BUTTON never reaches the worker, nor do the messages 1.0.6 dropped: "Unknown action"', async () => {
+  // MOUNT_COVER_BUTTON goes from the popup to the content script.
+  for (const kind of ['MOUNT_COVER_BUTTON', 'PARSE_RESUME', 'SCRAPE_ACTIVE_TAB', 'GENERATE_IMPROVED_ANSWER']) {
     assert.deepEqual(await dispatch({ type: kind }, SITE, 'external', { ...self, log: quiet }),
       { success: false, error: `Unknown action: ${kind}` });
   }
@@ -147,18 +146,17 @@ beforeEach(() => worker?.reset());
 
 test('ONEXTAP_HELLO from the site: the manifest\'s version, protocol 2, the capabilities', { skip }, async () => {
   assert.deepEqual(await worker.external({ type: 'ONEXTAP_HELLO' }, SITE),
-    { success: true, version: MANIFEST.version, protocol: 2, capabilities: ['profile-sync', 'cover-handoff', 'wipe-local'] });
+    { success: true, version: MANIFEST.version, protocol: 2, capabilities: ['profile-sync', 'cover-handoff', 'wipe-local', 'profile-read', 'forms-pass'] });
 });
 
 test('ONEXTAP_HELLO from the popup too: getExtensionInfo() runs there', { skip }, async () => {
   assert.deepEqual(await worker.internal({ action: 'ONEXTAP_HELLO' }, POPUP),
-    { success: true, version: MANIFEST.version, protocol: 2, capabilities: ['profile-sync', 'cover-handoff', 'wipe-local'] });
+    { success: true, version: MANIFEST.version, protocol: 2, capabilities: ['profile-sync', 'cover-handoff', 'wipe-local', 'profile-read', 'forms-pass'] });
 });
 
-test('a refusal is never "Unknown action", so the website cannot take a current build for 1.0.2', { skip }, async () => {
-  const reply = await worker.internal({ type: 'ONEXTAP_HELLO' }, CONTENT);
-  assert.deepEqual(reply, { success: false, error: 'Not accepted from this sender: ONEXTAP_HELLO' });
-  assert.doesNotMatch(reply.error, /^Unknown action/);
+test('the content script may not say hello', { skip }, async () => {
+  assert.deepEqual(await worker.internal({ type: 'ONEXTAP_HELLO' }, CONTENT),
+    { success: false, error: 'Not accepted from this sender: ONEXTAP_HELLO' });
 });
 
 test('the content script may not sync a profile, and nothing is written', { skip }, async () => {
@@ -167,24 +165,9 @@ test('the content script may not sync a profile, and nothing is written', { skip
   assert.deepEqual(worker.state.store, {});
 });
 
-test('the site may not generate through the worker: nothing reaches the API', { skip }, async () => {
-  assert.deepEqual(await worker.external({ type: 'GENERATE_IMPROVED_ANSWER', data: { token: 't' } }, SITE),
-    { success: false, error: 'Not accepted from this sender: GENERATE_IMPROVED_ANSWER' });
-  assert.equal(worker.state.fetches.length, 0);
-});
-
-test('PARSE_RESUME and SCRAPE_ACTIVE_TAB are refused from the content script', { skip }, async () => {
-  for (const type of ['PARSE_RESUME', 'SCRAPE_ACTIVE_TAB']) {
-    assert.deepEqual(await worker.internal({ type, data: {} }, CONTENT),
-      { success: false, error: `Not accepted from this sender: ${type}` });
-  }
-  assert.equal(worker.state.fetches.length, 0);
-  assert.equal(worker.state.scripts.length, 0);
-});
-
 test('an origin off the manifest\'s list is refused, whatever it sends', { skip }, async () => {
   const evil = { url: 'https://evil.example/', origin: 'https://evil.example', tab: { id: 9 } };
-  for (const type of ['ONEXTAP_HELLO', 'ONEXTAP_SYNC_DATA', 'PARSE_RESUME', 'SCRAPE_ACTIVE_TAB']) {
+  for (const type of ['ONEXTAP_HELLO', 'ONEXTAP_SYNC_DATA', 'ONEXTAP_GET_PROFILES', 'ONEXTAP_WIPE_LOCAL']) {
     const reply = await worker.external({ type, payload: { firstName: 'x' }, data: {} }, evil);
     assert.deepEqual(reply, { success: false, error: `Not accepted from this sender: ${type}` });
   }

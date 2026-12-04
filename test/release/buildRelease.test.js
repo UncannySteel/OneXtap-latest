@@ -10,7 +10,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -39,12 +39,18 @@ const freshDir = () => {
   return dir;
 };
 
+const spki = (pair) => pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+const FORMS_KEY = spki(generateKeyPairSync('ec', { namedCurve: 'P-256' }));
+const E2E_FORMS_KEY =
+  'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/sn34AUqL7WK2WVvoxqlVTbyOimpWK+UWUwYcE0qoVAwPMu0ipkXzWJeH6o+nwhikHd1I0Q1Xjho//aSSYPCmw==';
+
 const PROD = Object.freeze({
   VITE_SUPABASE_URL: 'https://itqaozltgsyvjhlcllic.supabase.co',
   VITE_SUPABASE_ANON_KEY: fake.anonJwt,
   VITE_API_URL: 'https://www.onextap.com',
   VITE_DASHBOARD_URL: 'https://www.onextap.com',
   VITE_ANSWER_STUDIO_MODEL: 'llama-3.3-70b-versatile',
+  VITE_FORMS_PASS_PUBLIC_KEY: FORMS_KEY,
 });
 const PROD_ENV_TEXT = Object.entries(PROD).map(([k, v]) => `${k}=${v}`).join('\n');
 
@@ -85,7 +91,17 @@ test("today's dev .env (as .env.example has it) fails on every origin", () => {
     'VITE_DASHBOARD_URL',
     'VITE_SUPABASE_URL',
     'VITE_SUPABASE_ANON_KEY',
+    'VITE_FORMS_PASS_PUBLIC_KEY',
   ]);
+});
+
+test('the forms pass public key must be set, a P-256 key, and not the e2e fixture key', () => {
+  const { VITE_FORMS_PASS_PUBLIC_KEY: _unset, ...rest } = PROD;
+  const p384 = spki(generateKeyPairSync('ec', { namedCurve: 'P-384' }));
+  for (const value of [undefined, '', E2E_FORMS_KEY, 'not-a-key', p384]) {
+    const env = value === undefined ? rest : { ...PROD, VITE_FORMS_PASS_PUBLIC_KEY: value };
+    assert.deepEqual(failing(checkReleaseEnv(env)), ['VITE_FORMS_PASS_PUBLIC_KEY'], String(value));
+  }
 });
 
 test('the API origin must be exactly https://www.onextap.com', () => {
@@ -276,12 +292,12 @@ test('all five steps: the zip, named by version, with its SHA-256', { skip: zipC
   const r = release();
   const result = await r.run();
   assert.equal(result.ok, true, r.lines.join('\n'));
-  assert.equal(result.zip, path.join(r.root, 'release', 'onextap-1.0.5.zip'));
+  assert.equal(result.zip, path.join(r.root, 'release', 'onextap-1.0.6.zip'));
   const bytes = readFileSync(result.zip);
   assert.equal(result.sha256, createHash('sha256').update(bytes).digest('hex'));
   const out = r.lines.join('\n');
   assert.match(out, new RegExp(`SHA-256\\s+${result.sha256}`));
-  assert.match(out, /release[\\/]onextap-1\.0\.5\.zip/);
+  assert.match(out, /release[\\/]onextap-1\.0\.6\.zip/);
 });
 
 // ---------- the zip ----------

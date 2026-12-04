@@ -102,16 +102,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CHARGE_DESCRIPTIONS = {
   answer: 'Answer Studio generation',
   cover_letter: 'Cover letter personalisation',
-  legacy: 'AI generation credit used',
 };
 
 /**
- * The charging fields of a request body: `kind` and `allowanceId`.
- *
- * A client from before server-side charging (the published popup, a cached
- * page) sends no `kind`. It is charged as an answer that grants nothing, so
- * every one of its calls costs a credit, and its own later call to
- * POST /api/credits/deduct is a no-op: charged once, never free.
+ * The charging fields of a request body: `kind` (required) and `allowanceId`.
  *
  * @param {object} body
  * @returns {{kind: string, allowanceId: string|null, free: number,
@@ -119,9 +113,6 @@ const CHARGE_DESCRIPTIONS = {
  */
 function chargingFor(body) {
   const kind = body?.kind;
-  if (kind === undefined || kind === null || kind === '') {
-    return { kind: 'answer', allowanceId: null, free: 0, description: CHARGE_DESCRIPTIONS.legacy };
-  }
   if (!CLIENT_KINDS.includes(kind)) return { error: `Unknown kind: use ${CLIENT_KINDS.join(' or ')}` };
   // Anything that is not an id is simply no allowance: the request is charged.
   const allowanceId = typeof body.allowanceId === 'string' && UUID.test(body.allowanceId)
@@ -218,13 +209,14 @@ async function generateDraft({ groq, selectedModel, systemInstruction, userConte
 // ------------------------------------------------------------------
 // POST /api/answer-vault/generate — Answer Studio via Groq (groq-sdk)
 //
-// The body's fields are additive, so every client that predates one still
-// works:
+// The body:
+//   - `question`, and optionally `draft`, `jobContext`, `profileContext`,
+//     `vaultAnswers`, `taskHint`, `styleHint`, `model`.
 //   - `corpus` (optional): the fabrication check. Omit it and
 //     fabricationFlags/fabricationRate are absent from the response.
-//   - `kind` ('answer' | 'cover_letter') and `allowanceId` (optional, from
-//     the previous response's `charge`): what this generation costs. Without
-//     `kind` it is charged a credit, with nothing granted (chargingFor()).
+//   - `kind` ('answer' | 'cover_letter', required) and `allowanceId`
+//     (optional, from the previous response's `charge`): what this
+//     generation costs (chargingFor()).
 //   - `applicationType` (optional, an id from src/applicationTypes.js): the
 //     prompt's wording, an essay's for College and Scholarship. Missing,
 //     blank or unknown is Job, the prompt every client had before it. It
@@ -250,7 +242,6 @@ router.post('/api/answer-vault/generate', requireAuth, async (req, res) => {
     const styleHint = String(req.body?.styleHint || '').trim();
 
     const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
-    const legacyPrompt = String(req.body?.userPrompt ?? req.body?.prompt ?? '').trim();
 
     const draft = typeof req.body?.draft === 'string' ? req.body.draft.trim() : '';
     const jobContext = typeof req.body?.jobContext === 'string' ? req.body.jobContext.trim() : '';
@@ -259,22 +250,16 @@ router.post('/api/answer-vault/generate', requireAuth, async (req, res) => {
     const applicationType = applicationTypeOf(req.body?.applicationType);
 
     // B2-C: Improve guard. Answer Studio's Improve only — an explicit
-    // `kind: 'answer'` with a draft. Cover letters and clients that send no
-    // kind get neither the Improve rule nor the guard.
+    // `kind: 'answer'` with a draft. Cover letters get neither the Improve
+    // rule nor the guard.
     const answerImprove = req.body?.kind === 'answer' && Boolean(question && draft);
 
-    let userContent;
-    if (question) {
-      const relevantAnswers = pickRelevantAnswers(vaultAnswers, question);
-      const profileBlock = profileContext
-        ? `PROFILE (brief):\n${profileContext}\n\n`
-        : '';
-      userContent = buildAnswerVaultUserContent({ relevantAnswers, profileBlock, jobContext, question, draft, improve: answerImprove, applicationType });
-    } else if (legacyPrompt) {
-      userContent = legacyPrompt;
-    } else {
-      return res.status(400).json({ error: 'Missing question or userPrompt' });
-    }
+    if (!question) return res.status(400).json({ error: 'Missing question' });
+    const relevantAnswers = pickRelevantAnswers(vaultAnswers, question);
+    const profileBlock = profileContext
+      ? `PROFILE (brief):\n${profileContext}\n\n`
+      : '';
+    const userContent = buildAnswerVaultUserContent({ relevantAnswers, profileBlock, jobContext, question, draft, improve: answerImprove, applicationType });
 
     const charging = chargingFor(req.body);
     if (charging.error) return res.status(400).json({ error: charging.error });

@@ -1,11 +1,10 @@
 # Extension protocol v2
 
 How the website and the popup talk to the extension's service worker: every
-message, who may send it, what it answers, and what store 1.0.2 (the version
-most users have) answers instead. Final for extension 1.0.4, protocol 2:
-checked on 2026-10-20 against `extension/messages/`, `public/content.js` and
-§3 of `docs/plans/completed/completion-plan.md`, and against a real run on the
-dev project (`docs/app-flow.md` §3.1, §6.1, §9).
+message, who may send it, and what it answers. Protocol 2, extension 1.0.6.
+Extensions older than 1.0.4 (store 1.0.2) are not supported since 1.0.6: the
+website treats one as no extension at all, and the worker no longer answers
+the three messages only they and the websites of their day sent.
 
 The worker's side is `extension/messages/` (one module per message, routed by
 `registry.js`, senders classified by `senders.js`). The website's and the
@@ -14,43 +13,36 @@ a line in `MESSAGES` (`registry.js`), and a row here.
 
 ## Messages
 
-A message is an object whose kind is in `type` or `action` (either; 1.0.2
-reads both too). Every reply is `{ success: true, ... }` or
+A message is an object whose kind is in `type` or `action` (either). Every reply is `{ success: true, ... }` or
 `{ success: false, error }`.
 
 | Message | From | Payload | Reply | Since |
 | --- | --- | --- | --- | --- |
 | `ONEXTAP_SYNC_DATA` | site | `{ payload }`: the active profile, flat `user_profile` shape | `{ success }`. Files the payload into `onextap_profiles` as the active profile (`extension/profileSync.js`) and writes the `user_profile` mirror. No object payload: `{ success: false, error: 'No profile payload' }`. | 1.0.2 |
-| `PARSE_RESUME` | site (old sites only) | `{ data: { fileData, fileName, fileType, token } }` | `{ success, data, text }`, proxied to `POST /api/parse-resume`; a refusal is `{ success: false, error, debug: { status } }`. Kept because today's production website sends it; nothing new does (see Resume parsing). | 1.0.2 |
-| `SCRAPE_ACTIVE_TAB` | site, popup | none | `{ success, context: { company, description } }`, from `scrapeJobPage()` in the active tab (see The scrapers: `description` is `''` on an application form with no job ad); `'Cannot read this page'` for no tab or a page Chrome will not script. | 1.0.2 |
-| `GENERATE_IMPROVED_ANSWER` | popup | `{ data: { token, ...body } }` | `{ success, text }`, proxied to `POST /api/answer-vault/generate` with `token` as the bearer header only. | 1.0.2 |
 | `ONEXTAP_HELLO` | site, popup | `{}` | `{ success: true, version, protocol: 2, capabilities }`. `version` is the manifest's. | 1.0.4 |
 | `OPEN_COVER_CUSTOMIZER` | content script only, top frame | `{ job: { company, role, description, url } }`, read off the job page | `{ success: true }`: the job is kept for the dashboard, which opens next to the job's tab. `'No job to hand over'`, `'Only from the top frame'`, `'Could not open the dashboard'`. See the handoff below. | 1.0.4 |
 | `GET_COVER_HANDOFF` | site only | `{ id }` | `{ success: true, job }`, once: the entry is deleted on read. Unknown, already read or expired: `{ success: false, error: 'This job has expired or was already opened' }`. | 1.0.4 |
 | `ONEXTAP_WIPE_LOCAL` | site only | `{}` | `{ success, removed }`: every key in `src/localKeys.js` is removed from `chrome.storage.local`; `removed` names the ones that held something. Capability `wipe-local`. See The wipe. | 1.0.4 |
+| `ONEXTAP_GET_PROFILES` | site only | `{}` | `{ success: true, onextap_profiles, user_profile }`, read from `chrome.storage.local`, each `null` when unset. Read-only. Capability `profile-read`. See The restore. | 1.0.6 |
+| `ONEXTAP_SET_FORMS_PASS` | site only | `{ pass }`: Premium's pass for custom forms from `GET /api/forms-pass`, or `null` | `{ success: true }`: stored under `onextap_forms_pass`, or removed for `null`. Anything but a string of up to 4096 characters or `null`: `{ success: false, error: 'Invalid forms pass' }`. Stored unchecked: the popup verifies it before each autofill (`src/formsPass.js`). Capability `forms-pass`. See Custom forms. | 1.0.6 |
 | `MOUNT_COVER_BUTTON` | popup → content script (`tabs.sendMessage`) | `{}` | `{ success: true, mounted }`: whether the "Customize cover letter" button is on the page now. Never passes through the worker, which answers it "Unknown action". | 1.0.4 |
 
-Anything else: `{ success: false, error: 'Unknown action: <kind>' }`, in
-1.0.2's words.
+Anything else, `PARSE_RESUME`, `SCRAPE_ACTIVE_TAB` and
+`GENERATE_IMPROVED_ANSWER` among them (answered until 1.0.5):
+`{ success: false, error: 'Unknown action: <kind>' }`.
 
 A message from a sender its row does not name:
-`{ success: false, error: 'Not accepted from this sender: <kind>' }`. It never
-starts with "Unknown action", so the website cannot take a current build for
-1.0.2.
+`{ success: false, error: 'Not accepted from this sender: <kind>' }`.
 
 `ONEXTAP_HELLO` is accepted from the popup as well as the site (§3 lists the
 site only): `getExtensionInfo()` is a `src/` module and runs in the popup too,
 and the reply is read-only.
 
 **Who sends them today.** This repo's website sends `ONEXTAP_HELLO`,
-`ONEXTAP_SYNC_DATA`, `GET_COVER_HANDOFF` and `ONEXTAP_WIPE_LOCAL`; the 1.0.4
-popup sends `MOUNT_COVER_BUTTON` (to the content script), and the content
-script `OPEN_COVER_CUSTOMIZER`. Nothing in this repo sends `PARSE_RESUME`,
-`SCRAPE_ACTIVE_TAB` or `GENERATE_IMPROVED_ANSWER` any more. The worker
-still answers all three the 1.0.2 way: today's production website sends
-`PARSE_RESUME` and `SCRAPE_ACTIVE_TAB` (and `ONEXTAP_SYNC_DATA`), the store
-build may ship before the new website deploys, and 1.0.4 answers every
-message 1.0.2 answers (`test/extension/workerCompat.test.js`).
+`ONEXTAP_SYNC_DATA`, `GET_COVER_HANDOFF`, `ONEXTAP_WIPE_LOCAL` and
+`ONEXTAP_GET_PROFILES`; the popup sends `ONEXTAP_HELLO`, and
+`MOUNT_COVER_BUTTON` to the content script, and the content script
+`OPEN_COVER_CUSTOMIZER`.
 
 ## Senders
 
@@ -73,7 +65,7 @@ The allowlist is read from the running build's manifest
 entries narrows it with no code change. In a dev build it is
 `https://www.onextap.com`, `https://onextap.com` and `http://localhost:5173`;
 the release build (`npm run build:release`, `scripts/releaseManifest.js`)
-drops `http://localhost:5173`. Store 1.0.2's manifest still lists it.
+drops `http://localhost:5173`.
 
 Nothing else is accepted: another extension, a page off the list, an internal
 sender with another id.
@@ -88,9 +80,25 @@ module may name one):
 | `profile-sync` | Dashboard edits reach the popup, also after its first open (`ONEXTAP_SYNC_DATA` into `onextap_profiles`) | `syncData.js` |
 | `cover-handoff` | The job-page button hands a job to the dashboard's cover-letter workspace | `openCoverCustomizer.js`, `getCoverHandoff.js` |
 | `wipe-local` | Deleting the account can clear the extension's storage | `wipeLocal.js` |
+| `profile-read` | The dashboard can take the extension's profiles when it has none (`ONEXTAP_GET_PROFILES`) | `getProfiles.js` |
+| `forms-pass` | The dashboard can hand over, or take back, Premium's pass for custom forms (`ONEXTAP_SET_FORMS_PASS`) | `setFormsPass.js` |
 
-All three arrive together in 1.0.4; 1.0.2 has none (it does not answer
-`ONEXTAP_HELLO`).
+The first three arrive together in 1.0.4, `profile-read` and `forms-pass` in 1.0.6.
+
+## Custom forms
+
+Custom forms (My Profiles, Premium) are profile data and sync with the
+profile. Whether autofill may use them is not: the server signs a pass,
+`base64url(claims).base64url(signature)` with claims `{ use: 'custom-forms',
+exp }`, ECDSA P-256 over the first part (`server/lib/formsPass.js`, key
+`FORMS_PASS_PRIVATE_KEY`). The dashboard fetches it from `GET /api/forms-pass`
+on every visit by a Premium account and hands it over with
+`ONEXTAP_SET_FORMS_PASS`; a free account's visit sends `null`. The popup
+verifies it against the public key built into the extension
+(`VITE_FORMS_PASS_PUBLIC_KEY`, `src/formsPass.js`) before each autofill and
+sends the content script no forms without a valid, unexpired one. A pass
+lasts 31 days. Editing `chrome.storage.local` cannot make one; only a
+modified extension can skip the check.
 
 ## The website's view
 
@@ -98,29 +106,57 @@ All three arrive together in 1.0.4; 1.0.2 has none (it does not answer
 resolves (never rejects) with `{ state, version, protocol, capabilities }`:
 
 - `current`: `ONEXTAP_HELLO` answered, with `version` and `capabilities`.
-- `legacy`: the reply is `success: false` with an error starting "Unknown
-  action". That is 1.0.2: a sync reaches its popup only before its first open;
-  no handoff, no wipe.
 - `absent`: no `chrome.runtime` at all (the website without the extension,
-  Node), `chrome.runtime.lastError`, any other reply, or no reply within
-  1.5 s. Not installed, or not reachable.
+  Node), `chrome.runtime.lastError`, any other reply (an extension older than
+  1.0.4 says "Unknown action"), or no reply within 1.5 s. Not installed, not
+  reachable, or not supported.
 
 It asks on every call: the extension can be installed or updated while the
 page is open.
 
-Never infer "synced" from `ONEXTAP_SYNC_DATA`'s success alone: 1.0.2 always
-says success. `syncProfileToExtension()` sends the sync to `current` and to
-`legacy` (it still helps a fresh install, whose popup reads `user_profile` on
-first open) and not to `absent`, and reports `synced` only for a `current`
-extension with `profile-sync` that confirmed it. The dashboard's status after
-a save (My Profiles):
+`syncProfileToExtension()` sends the sync to `current`, and to `absent` only
+when the handshake merely timed out (a service worker still waking), and
+reports `synced` only for a `current` extension with `profile-sync` that
+confirmed it. The dashboard's status after a save (My Profiles):
 
 | State | Status |
 | --- | --- |
 | `current`, confirmed | "Saved and synced to the extension" |
 | `current`, not confirmed | "Saved here — the extension didn’t confirm the sync" |
-| `legacy` | "Saved — the extension is out of date: update it", linking to `CHROME_WEB_STORE_URL` |
 | `absent` | "Saved on this device" |
+
+A profile with no first name, email or saved answer (`hasSavedProfile()` in
+`src/profileStore.js`) is never sent: `syncProfileToExtension()` resolves
+`{ state: null, synced: false }` at once, and My Profiles says "Saved on this
+device". A cover letter alone doesn't count, so templates added to a blank
+profile reach the extension once it has a name, email or answer. See The
+restore for why.
+
+## The restore
+
+Log out clears the website's copy of the profiles (`user_profile` and
+`onextap_profiles` in its localStorage) and leaves the extension's. So does
+clearing the site's data, and a first visit from another browser profile
+starts with none. Up to 1.0.5 the dashboard then started blank, and its next
+save, even one cover-letter template, synced the blank profile over the
+extension's copy (`ONEXTAP_SYNC_DATA` files the payload's fields, answers
+and letters over the active profile's): the profile was gone from both.
+
+Two fixes, one per side:
+
+- **Website, any extension.** A blank profile is never synced (above).
+- **Extension 1.0.6, `profile-read`.** At boot, after sign-in and before any
+  workspace opens (a workspace makes a blank store when there is none),
+  `restoreFromExtension()` in `web/dashboard/js/services.js` checks the
+  website's store. When no profile in it has a name, email, answer or cover
+  letter, it asks `ONEXTAP_GET_PROFILES` (`readExtensionProfiles()` in
+  `src/extensionClient.js`: the handshake and the read wait up to 1.5 s each)
+  and writes both keys into localStorage. Nothing comes back from an older
+  build, and the dashboard starts blank as before.
+
+The extension's copy belongs to the browser, not to an account: another
+account signing in on the same browser is shown it too, as anyone opening the
+popup is. The privacy page (§08) says so.
 
 ## Extension ID (item 29)
 
@@ -146,26 +182,8 @@ store build agree on the ID.
 
 `src/resumeParse.js` sends every resume straight to `POST /api/parse-resume`,
 on every surface: the website with or without the extension, and the popup
-(an extension page with host permissions for the API). The website never
-sends `PARSE_RESUME`: 1.0.2's reply to it has `data` but no `text`, so every
-upload through it lost the transcription. The worker still answers
-`PARSE_RESUME` for the websites already deployed.
-
-## What 1.0.2 does differently
-
-Store 1.0.2's worker (`assets/background.js-*.js`) answers the same four
-messages, from any sender on either channel, with these differences:
-
-- `ONEXTAP_SYNC_DATA` writes `user_profile` only and always replies
-  `{ success: true }`, so once its popup has opened, a sync no longer reaches
-  it.
-- `PARSE_RESUME` replies `{ success, data }`, without `text`, and falls back to
-  a session in its own storage when the message has no token.
-- `GENERATE_IMPROVED_ANSWER` sends only `{ prompt }`.
-- `SCRAPE_ACTIVE_TAB` injects `content.js` and asks it (`SCRAPE_CONTEXT`)
-  rather than running `scrapeJobPage()`.
-- It reads `action` before `type`; this build reads `type` first. No sender
-  sends both.
+(an extension page with host permissions for the API), never through the
+extension's worker.
 
 ## Popup → content script
 
@@ -173,7 +191,7 @@ messages, from any sender on either channel, with these differences:
 tab's top frame (`chrome.scripting.executeScript({ files: ['content.js'] })`,
 no `allFrames`), and answers the popup over `chrome.tabs.sendMessage`. These
 never pass through the worker, and ship in the same build as the popup that
-sends them, so they are not a compatibility surface with 1.0.2's worker.
+sends them.
 
 | Message | Reply |
 | --- | --- |
@@ -185,17 +203,15 @@ sends them, so they are not a compatibility surface with 1.0.2's worker.
 
 ## The scrapers
 
-`scrapeJobPage()` (`extension/background.js`, serialised into the page for
-`SCRAPE_ACTIVE_TAB`) and `scrapePageContext()` (`public/content.js`, for the
-job-page button) give the same `{ company, description }`; each opens with
-the same `SELECTORS` literal (CLAUDE.md rule 5; `test/rules/rule5-*`), and
-only `scrapePageContext()` also reads the `*Academic` lists.
+`scrapePageContext()` (`public/content.js`, for the job-page button) gives
+`{ company, description }` from its `SELECTORS` literal, the `*Academic`
+lists included (`test/rules/scraper-behaviour.test.js`). Until 1.0.5 the
+worker held a second copy, `scrapeJobPage()`, for `SCRAPE_ACTIVE_TAB`.
 
 - **Company:** `og:site_name`, else the first company selector with text,
   else the last part of the title.
 - **Description:** the longest text among the description candidates (job
-  board classes, `article`, `main`, and in `scrapePageContext()` essay
-  markup) that is not itself an application control and, for the job-ad
+  board classes, `article`, `main`, and essay markup) that is not itself an application control and, for the job-ad
   candidates, holds none (`SELECTORS.formControls`: `textarea,
   input[type="file"]`: an application asks for prose or a file; a search
   box, a filter or a newsletter field does not count). An essay candidate
@@ -265,8 +281,7 @@ with an `aria-label` naming Onextap; × hides it until the page loads again.
 
 **The click.** `scrapePageContext()` reads the company and description (The
 scrapers, above: `''` on an application form with no job ad), the button's
-own `scrapeRole()` the role (a job-title heading, else the title; the
-worker's `scrapeJobPage()` has no role, so nothing mirrors it), and the
+own `scrapeRole()` the role (a job-title heading, else the title), and the
 page's address is the `url`. Then `OPEN_COVER_CUSTOMIZER`. A failure shows in
 the button's own UI: the page could not be read, the extension was updated
 since the page loaded (reload it), or the dashboard did not open.
@@ -329,24 +344,21 @@ Fill into the page; the same arrival signed out, through sign-in; an
 application form with no job ad, which hands over no description and gets
 the dashboard's "paste the description" note; and no button on a page
 without a cover-letter field, or on the site itself.
-`test/rules/rule5-scraper-behaviour.test.js` runs both scrapers on the same
-stub pages, the form-controls rule included.
+`test/rules/scraper-behaviour.test.js` runs the scraper on stub pages, the
+form-controls rule included.
 
 ## The wipe
 
 Deleting the account also clears the extension's copy in this browser (the
 owner's decision, completion plan D10). Logging out does not: it leaves the
-extension alone, as it always has.
+extension alone, as it always has (see The restore).
 
 **The keys.** `src/localKeys.js` defines every key Onextap writes to
 `chrome.storage.local`, once: the stores import their key from it, and
 `LOCAL_KEYS` lists them all: the profile store (`onextap_profiles`)
 and its `user_profile` mirror, the resume library (`onextap_resumes`), the
 settings (`onextap_application_type`, and `src/consent.js`'s two flags, which
-nothing writes yet), store 1.0.2's first-run tour flag
-(`onextap_tutorial_seen`: its popup wrote it here, nothing in `src/` does
-now, and an updated 1.0.2 install may still hold it), and the Supabase
-session, `sb-<ref>-auth-token`. The
+nothing writes yet), and the Supabase session, `sb-<ref>-auth-token`. The
 session key comes from `src/supabaseSessionKey.js`, which
 `src/supabaseClient.js` passes as its `storageKey`; its value is supabase-js's
 own default, so naming it moved no session. The avatar is not on the list: the
@@ -377,27 +389,26 @@ follows `extensionWipeState()`:
 
 | Extension | The dialog says |
 | --- | --- |
-| `current` with `wipe-local` | it is cleared too |
-| `legacy` (1.0.2), or `current` without it | its copy stays until the extension is removed |
-| `absent` | an extension used elsewhere keeps its copy until removed there |
+| `current` with `wipe-local` (every build since 1.0.4) | it is cleared too |
+| otherwise | an extension used elsewhere keeps its copy until removed there |
 
 Only `chrome.storage.local` is cleared. Not cleared: a pending cover-letter
 handoff in `chrome.storage.session` (job text, not profile data), which
-expires on its own; and store 1.0.2's `onextap_dark_mode`, a display setting
-(not profile data) that its popup kept in the popup page's own
-`localStorage`, which a service worker cannot reach.
+expires on its own; the popup's dark-mode choice, `onextap_dark_mode`, a
+display setting (not profile data) kept in
+the popup page's own `localStorage`, which a service worker cannot reach;
+and a first-run tour flag, `onextap_tutorial_seen`, that store 1.0.2's popup
+left in `chrome.storage.local` (not profile data either).
 
 ## Tests
 
-- `test/extension/workerCompat.test.js`: the four 1.0.2 messages' replies,
-  through `extension/background.js` itself.
 - `test/extension/workerRouting.test.js`: the registry, the sender checks,
   `ONEXTAP_HELLO`, the allowlist.
 - `test/extension/extensionClient.test.js`: `resolveExtensionId`,
   `getExtensionInfo` (with and without `chrome.*`, the 1.5 s timeout),
   `syncProfileToExtension`.
 - `test/extension/resumeParse.test.js`: parsing through the API on every
-  surface; nothing in `src/` or `web/` sends `PARSE_RESUME`.
+  surface.
 - `test/extension/coverHandoff.test.js`: the handoff's sanitising, expiry,
   one-time read and sender checks, and static checks on the button in
   `content.js`.
@@ -405,11 +416,8 @@ expires on its own; and store 1.0.2's `onextap_dark_mode`, a display setting
   the wipe, and that its key list covers every key the stores write.
 - `test/extension/workerImports.test.js`: the worker reaches into `src/` for
   the key list's two leaf modules only; `content.js` imports nothing.
-- `test/rules/rule5-scraper-selectors.test.js` and
-  `rule5-scraper-behaviour.test.js`: the two scrapers' `SELECTORS` match, and
-  they give the same answers on the same pages;
-  `rule9-scrape-job-page-standalone.test.js`: `scrapeJobPage()` references
-  nothing outside its body.
-- `web/tests/extension.spec.js` and `web/tests/cover-handoff.spec.js` (this
-  build), and `web/tests/extension-legacy.spec.js` (store 1.0.2, with
-  `E2E_LEGACY_EXTENSION_PATH`): `npm run test:e2e:extension`.
+- `test/extension/getProfiles.test.js`: the restore's read, site only.
+- `test/rules/scraper-behaviour.test.js`: `scrapePageContext()` on stub
+  job-board, application and essay pages.
+- `web/tests/extension.spec.js`, `web/tests/cover-handoff.spec.js` and
+  `web/tests/autofill-dropdowns.spec.js`: `npm run test:e2e:extension`.

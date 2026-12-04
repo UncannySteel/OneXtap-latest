@@ -171,13 +171,11 @@ export function improveFactsRule(applicationType) {
 }
 
 /**
- * The user message for a request that sends `question` (a `userPrompt` is
- * sent as it is).
+ * The user message for a generation request.
  *
  * `improve` (Answer Studio's Improve: `kind: 'answer'` with a draft) adds
  * IMPROVE_FACTS_RULE after the draft. Without it the message is byte-identical
- * to what it was before the rule existed — cover letters, first drafts and
- * clients that send no `kind`.
+ * to what it was before the rule existed — cover letters and first drafts.
  *
  * `applicationType` (see the header) changes two things for an essay: the
  * context is labelled APPLICATION CONTEXT rather than JOB CONTEXT, and the

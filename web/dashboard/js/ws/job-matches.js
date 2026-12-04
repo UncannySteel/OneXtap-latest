@@ -330,7 +330,7 @@ export function mount(body, ctx) {
         profile.titles.length > MAX_TITLE_CHIPS && h('span.meta-note', null, `+${profile.titles.length - MAX_TITLE_CHIPS} more titles`),
         resume.needsReupload && tag('Re-upload needed', 'amber'));
     }
-    fill(resumeSec, section({ num: 1, label: 'Resume', title: 'What you are ranked on', desc: 'Upload a resume or pick one you have used before. Only its skills, titles and experience go to the ranker.' },
+    fill(resumeSec, section({ label: 'Resume', title: 'What you are ranked on', desc: 'Upload a resume or pick one you have used before. Only its skills, titles and experience go to the ranker.' },
       h('div.card', null, switcher.el, h('div.resume-body', null, content))));
   }
 
@@ -425,7 +425,7 @@ export function mount(body, ctx) {
     h('p.filters-note', null, ico('info', 13),
       h('span', null, 'Remote, location and source changes take effect when you press Apply. Sort re-orders the results you already have, instantly and without re-scoring. Nothing re-ranks on its own — not even when you leave this page and come back.')));
 
-    fill(filtersSec, section({ num: 2, label: 'Filters', title: 'Narrow the pool' }, card));
+    fill(filtersSec, section({ label: 'Filters', title: 'Narrow the pool' }, card));
     renderApplyBar();
   }
 
@@ -585,7 +585,7 @@ export function mount(body, ctx) {
       list = h('div.jobs', null, visible.map(jobCard));
     }
 
-    fill(resultsSec, section({ num: 3, label: 'Matches', title: 'Ranked for you' },
+    fill(resultsSec, section({ label: 'Matches', title: 'Ranked for you' },
       h('div.card.results', null,
         loadError && result && note('amber',
           h('p', null, h('strong', null, `Couldn’t refresh: ${loadError}`)),
@@ -751,7 +751,7 @@ export function mount(body, ctx) {
       content = h('p.muted', null, 'Choose Explain my fit on a job to see the analysis here.');
     }
 
-    fill(explainSec, section({ num: 4, label: 'Your fit', title: entry?.job?.title || 'This role', desc: entry?.job?.company || '' },
+    fill(explainSec, section({ label: 'Your fit', title: entry?.job?.title || 'This role', desc: entry?.job?.company || '' },
       h('div.card.explain', null,
         h('div.explain-head', null, button('Close', { kind: 'ghost', size: 'sm', icon: 'x', onClick: () => { openExplainId = null; renderResults(); renderExplain(); } })),
         content)));

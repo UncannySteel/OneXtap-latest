@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { TEST_PUBLIC_KEY } from './fixtures/forms-pass-key.js';
 
 export const EXTENSION_DIR = path.join(os.tmpdir(), 'onextap-e2e-extension');
 export const EXTENSION_ALL_TYPES_DIR = path.join(os.tmpdir(), 'onextap-e2e-extension-all-types');
@@ -22,7 +23,8 @@ export const EXTENSION_ENV = {
   VITE_SUPABASE_URL: 'https://e2e.invalid',
   VITE_SUPABASE_ANON_KEY: 'e2e-anon-key',
   VITE_API_URL: 'https://api.e2e.invalid',
-  VITE_DASHBOARD_URL: 'http://localhost:5173'
+  VITE_DASHBOARD_URL: 'http://localhost:5173',
+  VITE_FORMS_PASS_PUBLIC_KEY: TEST_PUBLIC_KEY
 };
 
 function build(outDir, env) {

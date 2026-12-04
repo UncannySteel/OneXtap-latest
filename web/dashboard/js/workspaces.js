@@ -17,15 +17,15 @@ const views = {
 
 let current = null;
 
-// Laid out as one of the landing page's chapters: a numbered label beside a
+// Laid out as one of the landing page's chapters: a label beside a
 // display headline over a hairline, the substance below.
-export function renderWorkspace(el, ws, number, ctx) {
+export function renderWorkspace(el, ws, ctx) {
   unmountCurrent();
   const title = h('h2.display.ws-title', null, ws.label);
   const body = h('div.ws-body', { 'data-rise': '', style: '--r: 3' });
   fill(el,
     h('header.ws-head', null,
-      h('p.label.ws-label', { 'data-rise': '' }, h('span.ws-num', null, String(number).padStart(2, '0')), 'Workspace'),
+      h('p.label.ws-label', { 'data-rise': '' }, 'Workspace'),
       h('div', null,
         title,
         h('p.ws-desc', { 'data-rise': '', style: '--r: 2' }, ws.description))),

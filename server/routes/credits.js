@@ -1,5 +1,5 @@
 /**
- * The credit balance: GET /api/credits and POST /api/credits/deduct.
+ * The credit balance: GET /api/credits.
  */
 import express from 'express';
 import { getProfile, requireAuth } from '../supabase.js';
@@ -7,7 +7,6 @@ import { log } from '../logger.js';
 import { apiErrorMessage } from '../lib/errors.js';
 
 const router = express.Router();
-const creditsLog = log.child('credits');
 
 // ------------------------------------------------------------------
 // GET /api/credits — get current credit balance
@@ -29,34 +28,12 @@ router.get('/api/credits', requireAuth, async (req, res) => {
 });
 
 // ------------------------------------------------------------------
-// POST /api/credits/deduct — a no-op, for old clients
+// There is no deduct route. Generations are paid for where they happen:
+// POST /api/answer-vault/generate and POST /api/jobs/explain spend before
+// the model call, atomically (server/lib/credits.js). POST
+// /api/credits/deduct, a no-op kept for clients from before that change,
+// was removed with them in extension 1.0.6.
 // ------------------------------------------------------------------
-// Generations are paid for where they happen now: POST
-// /api/answer-vault/generate and POST /api/jobs/explain spend before the
-// model call, atomically (server/lib/credits.js).
-// Nothing current calls this. Clients from before that change (the published
-// popup, a cached Answer Studio page) still call it after a generation the
-// server has already charged, so it answers as it always did, success and the
-// balance, and charges nothing. Charging here as well would charge them twice.
-//
-// `remaining` is null on Premium, which is what the old `Infinity` became in
-// JSON; old clients read `isPremium` first.
-router.post('/api/credits/deduct', requireAuth, async (req, res) => {
-  try {
-    const profile = await getProfile(req.userId, req.userEmail);
-    const isPremium = !!profile.is_premium;
-    creditsLog.info('POST /api/credits/deduct from an old client: answered with the balance, nothing charged');
-    res.json({
-      success: true,
-      remaining: isPremium ? null : profile.credits,
-      isPremium,
-      charged: false,
-    });
-  } catch (error) {
-    log.error('POST /api/credits/deduct error:', apiErrorMessage(error));
-    res.status(500).json({ success: false, error: apiErrorMessage(error) });
-  }
-});
 
 // ------------------------------------------------------------------
 // There is deliberately NO public refund route.

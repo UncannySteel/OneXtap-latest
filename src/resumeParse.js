@@ -217,13 +217,7 @@ export async function parseResumeFile(file) {
   //
   // Straight to the API, on every surface: the website, with or without the
   // extension, and the popup (an extension page with host permissions for the
-  // API, which needs no CORS). Until 1.0.4 a page that could reach the
-  // extension sent PARSE_RESUME through its service worker instead, and store
-  // 1.0.2's worker drops `text` from the reply, so every upload through it
-  // lost the transcription (HANDOVER item 31). The worker only ever forwarded
-  // these three fields with this token, so the direct call is the same request
-  // with one hop fewer. The worker still answers PARSE_RESUME, for the
-  // websites already deployed.
+  // API, which needs no CORS). Never through the extension's worker.
   log.info('sending resume parse request to the api');
   const reply = await parseResumeViaApi({ fileData: base64, fileName, fileType: mimeType, token });
 
@@ -355,9 +349,8 @@ function fileToBase64(file) {
 /**
  * One resume-parse round trip straight to the backend.
  *
- * Returns the same shape the service worker's PARSE_RESUME reply has
- * (extension/messages/parseResume.js), `text` included, so a failure reads
- * the same whichever of them a caller once used.
+ * Resolves with `{ success, data, text }`, or `{ success: false, error,
+ * debug: { status } }`.
  *
  * Resolves rather than rejecting, for the reason given in the module header.
  *

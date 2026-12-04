@@ -332,6 +332,16 @@ test('customFields are carried through untouched by a resume upload', () => {
   assert.deepEqual(next.customFields, [{ label: "Mother's Name", value: 'Elena Rivera' }]);
 });
 
+test('customForms are carried through a resume upload, in shape', () => {
+  const prev = blank();
+  prev.customForms = [{ name: 'Visa portal', site: 'example.com', fields: [{ label: 'Passport number', value: 'X1' }, { label: 7 }] }];
+  const next = mergeParsedResumeIntoProfile(prev, PARSED);
+  // str() turns a finite number into its string and anything else into ''.
+  assert.deepEqual(next.customForms, [
+    { name: 'Visa portal', site: 'example.com', fields: [{ label: 'Passport number', value: 'X1' }, { label: '7', value: '' }] },
+  ]);
+});
+
 test('prev is not mutated', () => {
   const prev = blank();
   const before = JSON.stringify(prev);
@@ -406,6 +416,7 @@ test('hydrating a stored profile repairs it without inventing anything', () => {
   assert.equal(next.experience[0].isCurrent, false);
   assert.deepEqual(next.skills, ['Math']);
   assert.deepEqual(next.customFields, []);
+  assert.deepEqual(next.customForms, []);
   assert.equal(next.vault.length, DEFAULT_PROFILE.vault.length, 'vault survives hydration');
 });
 

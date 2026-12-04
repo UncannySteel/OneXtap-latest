@@ -77,7 +77,7 @@ test('the pinned lists are the repo manifest minus localhost', () => {
 });
 
 test('the repo manifest says the release version', () => {
-  assert.equal(RELEASE_VERSION, '1.0.5');
+  assert.equal(RELEASE_VERSION, '1.0.6');
   assert.equal(repoManifest().version, RELEASE_VERSION);
   // npm prints this one on every build; it names the same release.
   assert.equal(repoPackage().version, RELEASE_VERSION);
@@ -124,7 +124,7 @@ test('the release check refuses another version', () => {
   const problems = checkReleaseManifest(manifest);
   assert.equal(problems.length, 1);
   assert.match(problems[0], /version/);
-  assert.match(problems[0], /1\.0\.5/);
+  assert.match(problems[0], /1\.0\.6/);
 });
 
 test('the release check refuses a permission added, dropped or optional', () => {

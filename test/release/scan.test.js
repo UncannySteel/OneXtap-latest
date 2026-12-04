@@ -9,6 +9,7 @@
  * fake and built at run time (fakeKeys.js).
  */
 import test, { after } from 'node:test';
+import { generateKeyPairSync } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import os from 'node:os';
@@ -112,6 +113,13 @@ test('a service-role JWT fails; so does a Supabase secret key', () => {
     assert.deepEqual(rules(findings), [rule]);
     assert.ok(!JSON.stringify(findings).includes(secret), 'the finding never repeats the key');
   }
+});
+
+test('a P-256 private key (FORMS_PASS_PRIVATE_KEY) fails, without printing the key', () => {
+  const key = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64');
+  const { findings } = scanText(`const k="${key}";`);
+  assert.deepEqual(rules(findings), ['ec-private-key']);
+  assert.ok(!JSON.stringify(findings).includes(key));
 });
 
 test('Groq, Gemini, Resend and Dodo key shapes fail, without printing the key', () => {

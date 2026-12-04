@@ -166,6 +166,6 @@ test('no balance is read and then written back', () => {
   assert.deepEqual(writes, [], 'a balance is written from JS (locations above): spend through spendGeneration()');
   // The one way a credit is spent is the database function, called in one place.
   assert.deepEqual(filesMatching(/['"]spend_generation['"]/), ['lib/generationSpend.js']);
-  // And the deduct route no longer spends at all.
+  // And the credits route never spends.
   assert.doesNotMatch(file('routes/credits.js'), /spendGeneration|chargeOneCredit|credit_transactions/);
 });

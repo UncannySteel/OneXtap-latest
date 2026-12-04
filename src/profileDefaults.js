@@ -49,6 +49,9 @@ export const emptyCertificate = () => ({ name: '', issuer: '', date: '', expiry:
  */
 export const emptyCustomField = () => ({ label: '', value: '' });
 
+/** One Premium custom form: its name, the site it fills on ('' = every site), and its questions. */
+export const emptyCustomForm = () => ({ name: '', site: '', fields: [emptyCustomField()] });
+
 // --- CONFIGURATION ---
 export const DEFAULT_PROFILE = {
   firstName: '',
@@ -98,8 +101,41 @@ export const DEFAULT_PROFILE = {
    * Name", "Roll Number", "Visa Status". Empty by default: nobody gets one
    * they did not ask for, and an empty array costs nothing to sync.
    */
-  customFields: []
+  customFields: [],
+  // Premium's custom forms (emptyCustomForm); the extension fills them only while it holds the server's signed pass (src/formsPass.js).
+  customForms: []
 };
+
+/**
+ * What a new profile can carry over from another, by the section it shows
+ * under (the popup's New Profile, the dashboard's Carry over). Custom forms
+ * stay with their own profile.
+ */
+export const CARRY_OVER = [
+  ['Basic info', ['firstName', 'lastName', 'email', 'country', 'countryCode', 'phone', 'birthDate', 'gender']],
+  ['Links', ['urls']],
+  ['Address', ['address']],
+  ['Education', ['education']],
+  ['Experience', ['experience']],
+  ['Certificates', ['certificates']],
+  ['Skills', ['skills']],
+  ['Current job', ['currentJob']],
+  ['Pay', ['currentSalary', 'payExpectation', 'noticePeriod']],
+  ['EEO', ['race', 'ethnicity', 'veteran', 'disability']],
+  ['Custom fields', ['customFields']],
+];
+
+/**
+ * A copy of the keys under the picked CARRY_OVER sections that `source` has.
+ * @param {Record<string, unknown>} source a profile's autofillData
+ * @param {Iterable<string>} labels the sections picked, by label
+ */
+export function carryOver(source, labels) {
+  const picked = new Set(labels);
+  const keys = CARRY_OVER.filter(([label]) => picked.has(label)).flatMap(([, k]) => k)
+    .filter((k) => source?.[k] !== undefined);
+  return structuredClone(Object.fromEntries(keys.map((k) => [k, source[k]])));
+}
 
 export const RACES = ["American Indian", "Asian", "Black or African American", "Native Hawaiian", "White", "Two or More"];
 export const VETERAN_STATUS = ["I am not a protected veteran", "I am a protected veteran", "Decline to identify"];

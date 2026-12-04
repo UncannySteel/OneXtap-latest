@@ -109,6 +109,14 @@ const PHONE_FORM = `<!doctype html><title>Apply</title>
     </select>
   </form>`;
 
+const FORMS_FORM_URL = `${SITE}/e2e-apply-forms/`;
+const FORMS_FORM = `<!doctype html><title>Apply</title>
+  <form>
+    <label for="fn">First name</label><input id="fn" name="first_name">
+    <label for="pp">Passport number</label><input id="pp" name="passport">
+    <label for="vn">Visa number</label><input id="vn" name="visa">
+  </form>`;
+
 // A template with two versions saved from it on the dashboard, the older first.
 const LETTERS = [{
   id: 'cl-1',
@@ -171,6 +179,18 @@ test.describe('the extension, loaded', () => {
     await expect(form.locator('#fn')).toHaveValue('Augusta');
     await expect(form.locator('#ln')).toHaveValue('Lovelace');
     await expect(form.locator('#em')).toHaveValue('ada@example.com');
+
+    // The popup's New Profile carries over the picked sections from the profile selected now.
+    await popup.bringToFront();
+    await popup.getByRole('button', { name: 'Default', exact: true }).click();
+    await popup.getByRole('button', { name: 'New Profile' }).click();
+    await popup.getByPlaceholder('Profile name').fill('Second');
+    await popup.getByRole('group', { name: 'Fields to carry over' }).getByRole('button', { name: 'Links' }).click();
+    await popup.getByRole('button', { name: 'Create' }).click();
+    await expect.poll(async () => activeProfile(await extensionStorage(serviceWorker, ['onextap_profiles'])).name).toBe('Second');
+    const second = activeProfile(await extensionStorage(serviceWorker, ['onextap_profiles'])).autofillData;
+    expect(second).toMatchObject({ firstName: 'Augusta', lastName: 'Lovelace', email: 'ada@example.com' });
+    expect(second.urls).toBeUndefined();
   });
 
   // The dial code picked on My Profiles apart from Country is the one
@@ -210,6 +230,94 @@ test.describe('the extension, loaded', () => {
     await expect(form.locator('#ph')).toHaveValue('300 1234567');
     await expect(form.locator('#co')).toHaveValue('Germany');
     await expect(form.locator('#gd')).toHaveValue('Transgender');
+  });
+
+  // Custom forms are Premium's: "Your own form" on My Profiles makes a profile
+  // for them (Carry over brings the name along), filled only on the site
+  // they name (a second form for another site stays out of it). The server's
+  // signed pass decides: the extension stops using the forms when Premium ends,
+  // and a pass the server did not sign turns nothing on.
+  test('custom forms are Premium: built on My Profiles, filled on their own site only, off when Premium ends, and a pass the server did not sign turns nothing on', async ({ context, page, serviceWorker, extensionId }) => {
+    await stubAuth(context);
+    await stubApi(context, { premium: true });
+    await context.route(FORMS_FORM_URL, (route) => route.fulfill({ contentType: 'text/html', body: FORMS_FORM }));
+    await signIn(page);
+
+    await page.goto(`${SITE}/dashboard/?extensionId=${extensionId}&view=profiles`);
+    await page.getByLabel('First name').fill('Ada');
+    const rows = page.locator('.form-questions .row-inline');
+    // The unsaved name is saved on the way to the new profile, then carried over into it.
+    await page.getByRole('button', { name: 'Your own form' }).click();
+    await expect(page.locator('.switch-profile .switch-name')).toHaveText('Form');
+    // It starts blank: Carry over and the form, no profile sections. Only Basic info is carried in.
+    await expect(page.getByLabel('First name')).toHaveCount(0);
+    const carry = page.getByRole('group', { name: 'Fields to carry over' });
+    for (const label of ['Links', 'Address', 'Education', 'Experience', 'Certificates', 'Skills', 'Current job', 'Pay', 'EEO', 'Custom fields']) {
+      await carry.getByRole('button', { name: label, exact: true }).click();
+    }
+    await page.getByRole('button', { name: 'Carry over', exact: true }).click();
+    await expect(page.getByLabel('First name')).toHaveValue('Ada');
+    await expect(page.getByLabel('Address line 1')).toHaveCount(0);
+    // The answer's aria-label is fixed at render ('Question answer'), so the answer is the row's second input.
+    await page.getByLabel('Form name').nth(0).fill('Visa portal');
+    await page.getByLabel('Site', { exact: true }).nth(0).fill('localhost');
+    await page.getByLabel('Question', { exact: true }).nth(0).fill('Passport number');
+    await rows.nth(0).locator('input').nth(1).fill('X1234567');
+    await page.getByRole('button', { name: 'Add form' }).click();
+    await page.getByLabel('Form name').nth(1).fill('Elsewhere');
+    await page.getByLabel('Site', { exact: true }).nth(1).fill('example.com');
+    await page.getByLabel('Question', { exact: true }).nth(1).fill('Visa number');
+    await rows.nth(1).locator('input').nth(1).fill('V-999');
+
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.locator('.savebar-status')).toHaveText('Saved and synced to the extension');
+    const stored = await extensionStorage(serviceWorker, ['onextap_profiles']);
+    expect(activeProfile(stored).name).toBe('Form');
+    expect(activeProfile(stored).autofillData.customForms).toHaveLength(2);
+    // Only the forms and what was carried in: none of the editor's defaults.
+    expect(activeProfile(stored).autofillData).toMatchObject({ formProfile: true, firstName: 'Ada' });
+    for (const key of ['address', 'urls', 'education', 'currentJob', 'race']) expect(activeProfile(stored).autofillData[key]).toBeUndefined();
+    await expect.poll(async () => typeof (await extensionStorage(serviceWorker, ['onextap_forms_pass'])).onextap_forms_pass).toBe('string');
+
+    // Premium: the form for this site fills; the other site's form does not.
+    const popup = await context.newPage();
+    await popup.goto(`chrome-extension://${extensionId}/index.html`);
+    const form = await context.newPage();
+    await form.goto(FORMS_FORM_URL);
+    await form.bringToFront();
+    await popup.getByRole('button', { name: 'Autofill Application' }).click();
+    await expect(form.locator('#fn')).toHaveValue('Ada');
+    await expect(form.locator('#pp')).toHaveValue('X1234567');
+    await expect(form.locator('#vn')).toHaveValue('');
+    await expect(popup.getByText('Custom forms are paused')).toHaveCount(0);
+
+    // Premium ends: the page says so, keeps the forms, and takes the pass back.
+    await stubApi(context, { premium: false });
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'Unlock forms with Premium' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Add form' })).toHaveCount(0);
+    await expect(page.locator('.ws-toolbar-form .tag')).toHaveText('Premium');
+    await expect(page.getByText('Your 2 saved forms are kept here. Premium turns them back on.')).toBeVisible();
+    await expect.poll(async () => (await extensionStorage(serviceWorker, ['onextap_forms_pass'])).onextap_forms_pass).toBeUndefined();
+
+    await popup.reload();
+    const again = await context.newPage();
+    await again.goto(FORMS_FORM_URL);
+    await again.bringToFront();
+    await popup.getByRole('button', { name: 'Autofill Application' }).click();
+    await expect(again.locator('#fn')).toHaveValue('Ada');
+    await expect(again.locator('#pp')).toHaveValue('');
+
+    // A pass the server did not sign: well-formed, far-future expiry, bad signature. Nothing turns on.
+    await serviceWorker.evaluate(() => chrome.storage.local.set({ onextap_forms_pass: btoa(JSON.stringify({ use: 'custom-forms', exp: 4102444800000 })).replace(/=+$/, '') + '.AAAA' }));
+    await popup.reload();
+    await expect(popup.getByText('Custom forms are paused. Open the Dashboard to turn them back on.')).toBeVisible();
+    const forged = await context.newPage();
+    await forged.goto(FORMS_FORM_URL);
+    await forged.bringToFront();
+    await popup.getByRole('button', { name: 'Autofill Application' }).click();
+    await expect(forged.locator('#fn')).toHaveValue('Ada');
+    await expect(forged.locator('#pp')).toHaveValue('');
   });
 
   // The popup's Cover tab only reads (completion plan D6): templates and their
@@ -357,15 +465,14 @@ test.describe('the extension, loaded', () => {
 
   // Deleting the account clears the extension too (completion plan D10), once
   // DELETE /api/account has succeeded: ONEXTAP_WIPE_LOCAL, which this build
-  // reports as `wipe-local`. Store 1.0.2 can't, and the dialog says so there.
+  // reports as `wipe-local`.
   test('deleting the account clears the extension: every key Onextap keeps there, and nothing else', async ({ context, page, serviceWorker, extensionId }) => {
     await stubAuth(context);
     const api = await stubApi(context);
     await signIn(page);
 
     // A profile synced from the dashboard, and the rest of what the extension
-    // can hold: resumes, a setting, a session, and the tour flag store 1.0.2
-    // left behind. And one key that isn't ours.
+    // can hold: resumes, a setting, a session. And one key that isn't ours.
     await page.goto(`${SITE}/dashboard/?extensionId=${extensionId}&view=profiles`);
     await page.getByLabel('First name').fill('Ada');
     await page.getByRole('button', { name: 'Save changes' }).click();
@@ -373,12 +480,11 @@ test.describe('the extension, loaded', () => {
     await serviceWorker.evaluate((items) => chrome.storage.local.set(items), {
       onextap_resumes: { resumes: {}, activeResumeId: null },
       onextap_application_type: 'job',
-      onextap_tutorial_seen: true,
       [supabaseStorageKey(EXTENSION_ENV.VITE_SUPABASE_URL)]: JSON.stringify(sessionFor('reader@example.com')),
       not_onextaps: 'stays'
     });
     expect(Object.keys(await extensionStorage(serviceWorker, null)).sort()).toEqual([
-      'not_onextaps', 'onextap_application_type', 'onextap_profiles', 'onextap_resumes', 'onextap_tutorial_seen',
+      'not_onextaps', 'onextap_application_type', 'onextap_profiles', 'onextap_resumes',
       'sb-e2e-auth-token', 'user_profile'
     ]);
 

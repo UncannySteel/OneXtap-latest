@@ -1,52 +1,41 @@
 /**
- * CLAUDE.md rule 5, behaviourally: the two page scrapers give the same answer
- * on job-board markup.
- *
- * scrapeJobPage() (extension/background.js) and scrapePageContext()
- * (public/content.js) cannot call each other, so each is run here from its
- * own source, in a bare vm context, against the same stub pages. The one
- * intended difference is that scrapePageContext() also reads school /
- * university / organization / essay markup for college and scholarship
- * applications; scrapeJobPage() scrapes job pages only, and must not.
+ * scrapePageContext() (public/content.js): the page scraper behind the
+ * job-page button's handoff, run from its own source in a bare vm context
+ * against stub job-board, application and essay pages.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { scrapeJobPage, scrapePageContext, runScraper } from './scrapers.js';
+import { scrapePageContext, runScraper } from './scrapers.js';
 
-const SCRAPERS = {
-  scrapeJobPage: scrapeJobPage().source,
-  scrapePageContext: scrapePageContext().source,
-};
+const SOURCE = scrapePageContext().source;
 
 const og = (content) => ({ tag: 'meta', attrs: { property: 'og:site_name' }, content });
 const long = (word, n = 40) => Array.from({ length: n }, () => word).join(' ');
 
-/** Run `page` through both scrapers and check `expected` against each. */
-function both(name, page, expected) {
-  for (const [scraper, source] of Object.entries(SCRAPERS)) {
-    test(`${scraper}: ${name}`, () => {
-      const result = runScraper(source, page);
-      for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, key);
-    });
-  }
+/** Run `page` through the scraper and check `expected`. */
+function scrapes(name, page, expected) {
+  test(name, () => {
+    const result = runScraper(SOURCE, page);
+    for (const [key, value] of Object.entries(expected)) assert.equal(result[key], value, key);
+  });
 }
 
-// ── Shared behaviour ──────────────────────────────────────────────────────
+// ── Job boards ──────────────────────────────────────────────────────
 
-both(
+scrapes(
   'og:site_name wins over company markup',
   { elements: [og(' Acme '), { className: 'company-name', innerText: 'Other' }], title: 'Role - Title Co' },
   { company: 'Acme' },
 );
 
-both(
+scrapes(
   'a blank og:site_name falls through to the company selectors, case-insensitively',
   { elements: [og('   '), { className: 'TopCard__CompanyName', innerText: ' Initech ' }] },
   { company: 'Initech' },
 );
 
-both(
+scrapes(
   'a company element with no text is skipped for the next selector',
   {
     elements: [
@@ -57,7 +46,7 @@ both(
   { company: 'Globex' },
 );
 
-both(
+scrapes(
   'company selectors are tried in list order, not document order',
   {
     elements: [
@@ -68,12 +57,12 @@ both(
   { company: 'Name Co' },
 );
 
-both('the title fallback takes the last " - " segment', { title: 'Senior Engineer - Acme Corp' }, { company: 'Acme Corp' });
-both('the title fallback splits on " at "', { title: 'Engineer at Initech' }, { company: 'Initech' });
-both('the title fallback splits on | and —', { title: 'Engineer | Hooli — Careers' }, { company: 'Careers' });
-both('a title with no separator gives no company', { title: 'Careers' }, { company: '' });
+scrapes('the title fallback takes the last " - " segment', { title: 'Senior Engineer - Acme Corp' }, { company: 'Acme Corp' });
+scrapes('the title fallback splits on " at "', { title: 'Engineer at Initech' }, { company: 'Initech' });
+scrapes('the title fallback splits on | and —', { title: 'Engineer | Hooli — Careers' }, { company: 'Careers' });
+scrapes('a title with no separator gives no company', { title: 'Careers' }, { company: '' });
 
-both(
+scrapes(
   'the longest description candidate wins, whitespace collapsed',
   {
     elements: [
@@ -84,24 +73,24 @@ both(
   { description: 'a much longer article text' },
 );
 
-both(
+scrapes(
   '#job-details is a description candidate',
   { elements: [{ id: 'job-details', innerText: long('details') }, { tag: 'main', innerText: 'main' }] },
   { description: long('details') },
 );
 
-both('the description is capped at 8000 characters', { elements: [{ tag: 'article', innerText: 'x'.repeat(9000) }] }, {
+scrapes('the description is capped at 8000 characters', { elements: [{ tag: 'article', innerText: 'x'.repeat(9000) }] }, {
   description: 'x'.repeat(8000),
 });
 
-both('with no candidate, the body text is the description', { body: '  Body   text \n here ' }, { description: 'Body text here' });
-both('with no candidate and no body, the description is empty', { body: null }, { description: '' });
+scrapes('with no candidate, the body text is the description', { body: '  Body   text \n here ' }, { description: 'Body text here' });
+scrapes('with no candidate and no body, the description is empty', { body: null }, { description: '' });
 
-// ── Job-board fixes (rule 5: both copies carry them) ──────────────────────
+// ── Job-board fixes ──────────────────────────────────────────────────────────
 
 // [class*="company-name" i] already matches this class, but only finds the
 // first such element; the exact class reaches past an empty one.
-both(
+scrapes(
   "LinkedIn's .job-details-jobs-unified-top-card__company-name behind an empty company-name element",
   {
     elements: [
@@ -113,7 +102,7 @@ both(
   { company: 'LinkedIn Co' },
 );
 
-both(
+scrapes(
   "LinkedIn's .jobs-box__html-content",
   {
     elements: [
@@ -124,7 +113,7 @@ both(
   { description: long('posting') },
 );
 
-both(
+scrapes(
   'a data-testid description',
   {
     elements: [
@@ -135,7 +124,7 @@ both(
   { description: long('testid') },
 );
 
-both(
+scrapes(
   '.jobs-description behind an earlier, shorter description element',
   {
     elements: [
@@ -146,7 +135,7 @@ both(
   { description: long('jobs') },
 );
 
-both(
+scrapes(
   'a jobDescription class behind an earlier, shorter description element',
   {
     elements: [
@@ -157,7 +146,7 @@ both(
   { description: long('camel') },
 );
 
-both(
+scrapes(
   'on an exact-length tie, the earlier selector in the list wins',
   {
     elements: [
@@ -177,7 +166,7 @@ both(
 const input = (type) => ({ tag: 'input', attrs: type ? { type } : {} });
 const FORM = { tag: 'form', children: [input('text'), input('file'), { tag: 'textarea' }, { tag: 'select' }] };
 
-both(
+scrapes(
   'a main holding the application form loses to a shorter description with no controls (Greenhouse)',
   {
     elements: [
@@ -192,13 +181,13 @@ both(
   { description: long('posting') },
 );
 
-both(
+scrapes(
   'a page with form controls and no description candidate has no description, not the body text (Lever /apply)',
   { elements: [FORM], body: 'Cookie notice. Full name. Email. Resume/CV. SUBMIT APPLICATION' },
   { description: '' },
 );
 
-both(
+scrapes(
   'a page with form controls and only form candidates has no description',
   { elements: [{ tag: 'article', innerText: long('question'), children: [FORM] }], body: long('question') },
   { description: '' },
@@ -211,7 +200,7 @@ for (const [label, control] of [
   ['a textarea', { tag: 'textarea' }],
   ['a file input', input('file')],
 ]) {
-  both(`${label} anywhere on the page turns the body fallback off`, { elements: [control], body: 'Body text' }, { description: '' });
+  scrapes(`${label} anywhere on the page turns the body fallback off`, { elements: [control], body: 'Body text' }, { description: '' });
 }
 
 for (const [label, control] of [
@@ -221,22 +210,22 @@ for (const [label, control] of [
   ['an input with no type', input()],
   ['an email field', input('email')],
 ]) {
-  both(`${label} alone does not make the page a form: the body fallback stays`, { elements: [control], body: 'Body text' }, { description: 'Body text' });
+  scrapes(`${label} alone does not make the page a form: the body fallback stays`, { elements: [control], body: 'Body text' }, { description: 'Body text' });
 }
 
-both(
+scrapes(
   'a job ad whose main holds a search box is still the description',
   { elements: [{ tag: 'main', innerText: long('posting'), children: [{ tag: 'form', children: [input('search')] }] }] },
   { description: long('posting') },
 );
 
-both(
+scrapes(
   'a page with no form controls keeps the body fallback; a hidden input is not one',
   { elements: [{ className: 'site-header', innerText: 'Jobs' }, input('hidden')], body: '  The   job ad ' },
   { description: 'The job ad' },
 );
 
-both(
+scrapes(
   'a hidden input inside a candidate does not make it a form',
   {
     elements: [
@@ -247,7 +236,7 @@ both(
   { description: long('posting') },
 );
 
-both(
+scrapes(
   'a candidate that is itself a control is skipped',
   {
     elements: [
@@ -258,7 +247,7 @@ both(
   { description: 'the job ad' },
 );
 
-// ── The intended difference ───────────────────────────────────────────────
+// ── College and scholarship markup ────────────────────────────────────────
 
 const ACADEMIC_COMPANY = [
   ['organization', { className: 'organization-name', innerText: 'Rotary Club' }],
@@ -268,18 +257,13 @@ const ACADEMIC_COMPANY = [
 
 for (const [kind, element] of ACADEMIC_COMPANY) {
   test(`scrapePageContext: reads ${kind} markup as the institution`, () => {
-    const result = runScraper(SCRAPERS.scrapePageContext, { elements: [element], title: 'Apply | Fallback' });
+    const result = runScraper(SOURCE, { elements: [element], title: 'Apply | Fallback' });
     assert.equal(result.company, element.innerText);
-  });
-
-  test(`scrapeJobPage: ignores ${kind} markup`, () => {
-    const result = runScraper(SCRAPERS.scrapeJobPage, { elements: [element], title: 'Apply | Fallback' });
-    assert.equal(result.company, 'Fallback');
   });
 }
 
 test('scrapePageContext: academic institutions come after every job-board selector', () => {
-  const result = runScraper(SCRAPERS.scrapePageContext, {
+  const result = runScraper(SOURCE, {
     elements: [
       { className: 'school-name', innerText: 'Springfield High' },
       { className: 'employer', innerText: 'Employer Co' },
@@ -292,11 +276,7 @@ for (const kind of ['personal-statement', 'essay']) {
   const page = { elements: [{ className: `${kind}-prompt`, innerText: long(kind) }], body: 'Body' };
 
   test(`scrapePageContext: reads ${kind} markup as the description`, () => {
-    assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long(kind));
-  });
-
-  test(`scrapeJobPage: ignores ${kind} markup`, () => {
-    assert.equal(runScraper(SCRAPERS.scrapeJobPage, page).description, 'Body');
+    assert.equal(runScraper(SOURCE, page).description, long(kind));
   });
 }
 
@@ -307,7 +287,7 @@ for (const kind of ['personal-statement', 'essay']) {
 // keep the rule, and so does the body fallback.
 test('scrapePageContext: an essay prompt beside its textarea is the description', () => {
   const page = { elements: [{ className: 'essay-prompt', innerText: long('prompt') }, { tag: 'textarea' }], body: 'Body' };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long('prompt'));
+  assert.equal(runScraper(SOURCE, page).description, long('prompt'));
 });
 
 for (const kind of ['personal-statement', 'essay']) {
@@ -317,11 +297,7 @@ for (const kind of ['personal-statement', 'essay']) {
   };
 
   test(`scrapePageContext: ${kind} markup wrapping its textarea gives its prompt`, () => {
-    assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long('prompt'));
-  });
-
-  test(`scrapeJobPage: ${kind} markup wrapping its textarea is no description, and the body fallback stays off`, () => {
-    assert.equal(runScraper(SCRAPERS.scrapeJobPage, page).description, '');
+    assert.equal(runScraper(SOURCE, page).description, long('prompt'));
   });
 }
 
@@ -329,7 +305,7 @@ test('scrapePageContext: an essay wrapper holding a file input as well still giv
   const page = {
     elements: [{ className: 'essay-block', innerText: long('prompt'), children: [{ tag: 'textarea' }, input('file')] }],
   };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long('prompt'));
+  assert.equal(runScraper(SOURCE, page).description, long('prompt'));
 });
 
 test('scrapePageContext: an essay-classed wrapper around a whole form (more than one textarea) is the form, not a prompt', () => {
@@ -340,7 +316,7 @@ test('scrapePageContext: an essay-classed wrapper around a whole form (more than
     elements: [{ className: 'essay-form', innerText: long('questions'), children: [{ tag: 'textarea' }, { tag: 'textarea' }, input('file')] }],
     body: long('questions'),
   };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, '');
+  assert.equal(runScraper(SOURCE, page).description, '');
 });
 
 test('scrapePageContext: on an essay page, the main holding the form is skipped and the essay wrapper read', () => {
@@ -352,20 +328,20 @@ test('scrapePageContext: on an essay page, the main holding the form is skipped 
     }],
     body: `${long('prompt')} ${long('question')}`,
   };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long('prompt'));
+  assert.equal(runScraper(SOURCE, page).description, long('prompt'));
 });
 
 test('scrapePageContext: an essay candidate that is itself the textarea is still skipped', () => {
   const page = {
     elements: [{ tag: 'textarea', className: 'essay-answer', innerText: long('typed') }, { tag: 'article', innerText: 'the prompt' }],
   };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, 'the prompt');
+  assert.equal(runScraper(SOURCE, page).description, 'the prompt');
 });
 
 test('scrapePageContext: a job-ad candidate holding a textarea is still skipped', () => {
   for (const className of ['job-description', 'description']) {
     const page = { elements: [{ className, innerText: long('question'), children: [{ tag: 'textarea' }] }], body: long('question') };
-    assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, '', className);
+    assert.equal(runScraper(SOURCE, page).description, '', className);
   }
 });
 
@@ -376,10 +352,10 @@ test('scrapePageContext: a job-ad candidate holding controls still loses to an e
       { className: 'essay-question', innerText: long('prompt'), children: [{ tag: 'textarea' }] },
     ],
   };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, long('prompt'));
+  assert.equal(runScraper(SOURCE, page).description, long('prompt'));
 });
 
 test('scrapePageContext: an essay page with a textarea and no essay markup has no description, not the body', () => {
   const page = { elements: [{ tag: 'label', innerText: 'Tell us about yourself' }, { tag: 'textarea' }], body: 'Tell us about yourself Submit' };
-  assert.equal(runScraper(SCRAPERS.scrapePageContext, page).description, '');
+  assert.equal(runScraper(SOURCE, page).description, '');
 });

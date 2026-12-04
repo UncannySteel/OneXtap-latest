@@ -47,7 +47,7 @@ const JD_TWO = 'Platform Engineer at Kestrel Analytics. Requirements: Kubernetes
 const JD_THREE = 'Data Engineer at Fernhill Foods. Requirements: Airflow, dbt.';
 
 // The server charges inside the generate call and answers with `charge`
-// (stubApi does the same); the dashboard never calls POST /api/credits/deduct.
+// (stubApi does the same).
 test.describe('the dashboard: cover letters and credits', () => {
   test('one credit buys a personalisation and one free re-run; none left, it says so', async ({ page, isMobile }) => {
     await stubAuth(page);
@@ -55,7 +55,6 @@ test.describe('the dashboard: cover letters and credits', () => {
     await signIn(page, isMobile);
     await page.goto('/dashboard/#/cover-letter');
 
-    const deducts = () => api.calls.filter(c => c.path === '/api/credits/deduct').length;
     const generateCalls = () => api.calls.filter(c => c.path === '/api/answer-vault/generate');
     const generations = () => generateCalls().length;
     const lastRequest = () => generateCalls().at(-1).body;
@@ -112,7 +111,6 @@ test.describe('the dashboard: cover letters and credits', () => {
     await button.click();
     await expect(page.getByText('No credits remaining. Premium makes cover letters unlimited.')).toBeVisible();
     expect(generations()).toBe(4);
-    expect(deducts()).toBe(0);
 
     // The allowance is kept on the template, in this browser's profile store:
     // its re-run used, so no id left to send.
@@ -153,8 +151,6 @@ test.describe('the dashboard: Answer Studio and credits', () => {
     await page.getByRole('button', { name: 'New answer' }).click();
     await expect(page.getByPlaceholder('e.g. Why do you want to work here?')).toBeFocused();
     await expect(page.getByRole('button', { name: 'Generate answer' })).toBeDisabled();
-
-    expect(api.calls.filter(c => c.path === '/api/credits/deduct')).toHaveLength(0);
   });
 
   // Seen in B5's real run: a reload before saving lost the improvements the

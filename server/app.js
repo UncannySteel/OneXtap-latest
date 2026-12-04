@@ -10,6 +10,7 @@ import { requestLogger, errorLogger, installProcessHandlers } from './logger.js'
 import { handleWebhook } from './routes/webhook.js';
 import accountRouter from './routes/account.js';
 import creditsRouter from './routes/credits.js';
+import formsPassRouter from './routes/formsPass.js';
 import billingRouter from './routes/billing.js';
 import generateRouter from './routes/generate.js';
 import resumeRouter from './routes/resume.js';
@@ -83,6 +84,7 @@ app.use(express.json());
 // ==================================================================
 app.use(accountRouter);
 app.use(creditsRouter);
+app.use(formsPassRouter);
 app.use(billingRouter);
 app.use(generateRouter);
 app.use(resumeRouter);

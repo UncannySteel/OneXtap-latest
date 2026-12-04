@@ -100,7 +100,7 @@ const CoverLetterPanel = ({ showToast, onOpenDashboard, documentLabel = 'Cover l
   if (opened) {
     return (
       <div className="space-y-3">
-        <button type="button" onClick={() => setOpenId(null)} className="flex items-center gap-1 text-xs font-medium text-onextap-primary">
+        <button type="button" onClick={() => setOpenId(null)} className="flex items-center gap-1 text-xs font-medium text-onextap-primary dark:text-onextap-olive-pale">
           <ArrowLeft size={12} className="shrink-0" /> All saved versions
         </button>
         <div className="rounded-xl border border-onextap-primary/15 bg-white/80 p-3 space-y-2 dark:bg-onextap-night-card">
@@ -138,7 +138,7 @@ const CoverLetterPanel = ({ showToast, onOpenDashboard, documentLabel = 'Cover l
                   <p className="text-[10px] text-onextap-dark/45 truncate dark:text-[#9AB07A]">{String(v.body || '').slice(0, 72)}…</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <button type="button" onClick={() => setOpenId(v.id)} className="px-1 text-[10px] font-medium text-onextap-primary">Open</button>
+                  <button type="button" onClick={() => setOpenId(v.id)} className="px-1 text-[10px] font-medium text-onextap-primary dark:text-onextap-olive-pale">Open</button>
                   {fillButton(v.body)}
                 </div>
               </div>
@@ -149,7 +149,7 @@ const CoverLetterPanel = ({ showToast, onOpenDashboard, documentLabel = 'Cover l
 
       {coverLetters.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-onextap-primary/25 bg-white/70 p-6 text-center dark:bg-onextap-night-card">
-          <FileText size={28} className="mx-auto mb-2 text-onextap-primary/60" />
+          <FileText size={28} className="mx-auto mb-2 text-onextap-primary/60 dark:text-onextap-olive-pale/60" />
           <p className="text-sm text-onextap-dark/70 dark:text-[#9AB07A]">No {noun} templates yet. Add one on the dashboard.</p>
         </div>
       ) : (
@@ -160,7 +160,7 @@ const CoverLetterPanel = ({ showToast, onOpenDashboard, documentLabel = 'Cover l
               <p className="text-sm font-semibold text-onextap-dark dark:text-[#E8EFD8]">{t.name}</p>
               <p className="text-xs text-onextap-dark/50 truncate dark:text-[#9AB07A]">{(t.body || '').slice(0, 60)}{(t.body || '').length > 60 ? '…' : ''}</p>
               {t.variants.length > 0 && (
-                <p className="text-[10px] text-onextap-primary mt-0.5">{t.variants.length} saved version{t.variants.length === 1 ? '' : 's'}</p>
+                <p className="text-[10px] text-onextap-primary mt-0.5 dark:text-onextap-olive-pale">{t.variants.length} saved version{t.variants.length === 1 ? '' : 's'}</p>
               )}
             </div>
           ))}

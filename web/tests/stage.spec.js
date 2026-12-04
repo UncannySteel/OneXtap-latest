@@ -243,14 +243,16 @@ test.describe('stage', () => {
     }
   });
 
-  // Premium is unlimited credits and nothing else (server: is_premium skips
-  // the charge; there is no support tier and no early-access programme).
+  // Premium is custom forms (My Profiles, filled by public/content.js only
+  // while a sync says Premium) and unlimited credits (server: is_premium
+  // skips the charge); no support tier and no early-access programme.
   test('pricing, the FAQ and the paperwork promise only what the product does', async ({ page }) => {
     await page.goto('/');
     const premium = page.locator('#price .plan', { has: page.locator('.plan__badge') }).locator('.plan__list');
     await expect(premium.locator('li')).toHaveText([
       'Everything in Free',
-      'Unlimited AI answers and cover letters',
+      "Custom forms: any site's own questions, filled every time",
+      'Unlimited AI answers and cover letters, tailored to each job',
       'Unlimited fit explanations on job matches',
       'No credits to count or run out of',
       'Cancel anytime, it runs to the end of your month',
@@ -262,7 +264,7 @@ test.describe('stage', () => {
     // without opening it (tests/windows.spec.js drives the window itself).
     const faq = page.locator('#faq .acc');
     await expect(faq).toContainText('recognise is left empty for you; add it to your profile once and it fills from then on.');
-    await expect(faq).toContainText('Everything else, autofill included, is free either way.');
+    await expect(faq).toContainText('Autofill from your profile is free either way.');
     await expect(faq).not.toContainText(/flagged|never guessed|priority support|early access|same AI as Free/i);
 
     await expect(page.locator('#form .lede').first()).toContainText('Onextap reads the labels and fills them from one profile.');

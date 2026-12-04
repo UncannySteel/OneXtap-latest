@@ -1,7 +1,7 @@
 /**
- * Server-side charging, through the real app: POST /api/answer-vault/generate,
- * POST /api/credits/deduct and POST /api/jobs/explain, with fake Supabase and
- * Groq on loopback (./fakeServices.js). The fake database runs
+ * Server-side charging, through the real app: POST /api/answer-vault/generate
+ * and POST /api/jobs/explain, with fake Supabase and Groq on loopback
+ * (./fakeServices.js). The fake database runs
  * server/lib/generationSpend.js's memory store, the same rules as migration
  * 007's functions; the server's own Supabase store, supabase-js and
  * requireAuth are the real ones.
@@ -140,45 +140,14 @@ test('Premium: generated, never charged, nothing granted', async () => {
   assert.equal(store.account(who.id).credits, 0);
 });
 
-test('an old client (no kind) is charged every call and granted nothing', async () => {
-  const who = account({ credits: 3 });
-  const res = await generate(who, { question: 'Cover Letter for this application', draft: 'Dear team,', jobContext: JOB });
-  assert.equal(res.status, 200);
-  assert.equal(res.body.text.length > 0, true, 'the response is what it was');
-  assert.deepEqual(res.body.charge, { charged: true, premium: false, allowanceId: null, followUpsLeft: 0, credits: 2 });
-  // Its "free re-run" is not free any more.
-  const again = await generate(who, { question: 'Cover Letter for this application', draft: 'Dear team,', jobContext: JOB });
-  assert.equal(again.body.charge.charged, true);
-  assert.equal(store.account(who.id).credits, 1);
-  assert.deepEqual(txFor(who).map((t) => t.description), ['AI generation credit used', 'AI generation credit used']);
-});
-
-test('POST /api/credits/deduct is a no-op: it answers with the balance and charges nothing', async () => {
-  const who = account({ credits: 2 });
-  const res = await post('/api/credits/deduct', who.token);
-  assert.equal(res.status, 200);
-  assert.deepEqual(res.body, { success: true, remaining: 2, isPremium: false, charged: false });
-  assert.equal(store.account(who.id).credits, 2);
-
-  // An old Answer Studio page, after a generation that took the last credit:
-  // success, so it does not report a failure for a generation it got.
-  const broke = account({ credits: 0 });
-  assert.deepEqual((await post('/api/credits/deduct', broke.token)).body, { success: true, remaining: 0, isPremium: false, charged: false });
-
-  const premium = account({ credits: 0, isPremium: true });
-  assert.deepEqual((await post('/api/credits/deduct', premium.token)).body, { success: true, remaining: null, isPremium: true, charged: false });
-  assert.deepEqual([...txFor(who), ...txFor(broke), ...txFor(premium)], []);
-  assert.equal(supabase.calls.filter((c) => c.path.startsWith('/rest/v1/rpc/')).every((c) => !c.body || c.body.p_user !== who.id), true);
-});
-
 test('migration 007 missing: 503, an error log naming it, and the model is never called', async () => {
   const who = account({ credits: 3 });
   const logsBefore = harness.logs.length;
   supabase.options.migrated = false;
   try {
     const before = modelCalls();
-    for (const kind of ['answer', 'cover_letter', undefined]) {
-      const res = await generate(who, { question: 'Why us?', jobContext: JOB, ...(kind ? { kind } : {}) });
+    for (const kind of ['answer', 'cover_letter']) {
+      const res = await generate(who, { question: 'Why us?', jobContext: JOB, kind });
       assert.equal(res.status, 503, `kind ${kind}`);
       assert.match(res.body.error, /nothing was generated/i);
     }
@@ -196,7 +165,7 @@ test('migration 007 missing: 503, an error log naming it, and the model is never
   assert.equal(store.account(who.id).credits, 3);
   assert.deepEqual(txFor(who), []);
   const named = harness.logs.slice(logsBefore).filter((r) => r.level === 'error' && r.msg.includes('supabase/migrations/007_generation_charges.sql'));
-  assert.ok(named.length >= 4, 'each refusal is an error log naming the migration');
+  assert.ok(named.length >= 3, 'each refusal is an error log naming the migration');
 });
 
 test('a generation that fails after its charge gives the credit back, once', async () => {
@@ -338,12 +307,23 @@ test('two concurrent requests holding one credit: one is generated, the other re
   assert.equal(txFor(who).length, 1);
 });
 
-test('an unknown kind is a 400, before anything is spent', async () => {
+test('no kind, or an unknown one, is a 400, before anything is spent', async () => {
   const who = account({ credits: 1 });
   const before = modelCalls();
-  const res = await generate(who, { question: 'Why us?', kind: 'explain' });
-  assert.equal(res.status, 400);
+  for (const kind of [undefined, '', 'explain']) {
+    const res = await generate(who, { question: 'Why us?', ...(kind === undefined ? {} : { kind }) });
+    assert.equal(res.status, 400, `kind ${kind}`);
+    assert.match(res.body.error, /Unknown kind/);
+  }
   assert.equal(modelCalls(), before);
+  assert.equal(store.account(who.id).credits, 1);
+});
+
+test('the old body (userPrompt, no question) is a 400', async () => {
+  const who = account({ credits: 1 });
+  const res = await generate(who, { userPrompt: 'Write my answer.', kind: 'answer' });
+  assert.equal(res.status, 400);
+  assert.deepEqual(res.body, { error: 'Missing question' });
   assert.equal(store.account(who.id).credits, 1);
 });
 

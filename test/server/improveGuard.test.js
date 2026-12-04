@@ -264,7 +264,7 @@ test('the rule lets the answer name the organisation and role it is for', () => 
 });
 
 test('without `improve` the message is exactly what it was, draft or not', () => {
-  // Cover letters, first drafts and clients that send no kind: no rule.
+  // Cover letters and first drafts: no rule.
   for (const extra of [{ draft: DRAFT }, { draft: DRAFT, improve: false }, { draft: '' }, { draft: '', improve: true }]) {
     const content = buildAnswerVaultUserContent({ ...PROMPT_PARTS, ...extra });
     assert.ok(!content.includes(IMPROVE_FACTS_RULE), JSON.stringify(extra));

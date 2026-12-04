@@ -35,9 +35,7 @@
  *
  * Answer Studio's Improve only: the route calls it for an explicit
  * `kind: 'answer'` with a draft. Not cover letters, whose draft is a template
- * and whose task names the company, the role and the posting's requirements;
- * not clients that send no kind, which get exactly the request they always
- * had.
+ * and whose task names the company, the role and the posting's requirements.
  *
  * ═══ THE TIME BUDGET ═══
  *

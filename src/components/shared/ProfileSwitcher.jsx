@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Plus, Trash2, ChevronDown, Settings } from 'lucide-react';
 import { loadProfileStore, setActiveProfileId, createProfile, renameProfile, deleteProfile, listProfiles, MAX_PROFILE_NAME_LENGTH } from '../../profileStore';
+import { CARRY_OVER, carryOver } from '../../profileDefaults';
+
+const ALL_SECTIONS = CARRY_OVER.map(([label]) => label);
 
 // --- PROFILE SWITCHER ---
 /**
@@ -20,6 +23,7 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
   const [newNameError, setNewNameError] = useState('');
+  const [carryPick, setCarryPick] = useState(ALL_SECTIONS);
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [renameError, setRenameError] = useState('');
@@ -69,8 +73,10 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
   const handleCreate = async () => {
     try {
       setNewNameError('');
-      await createProfile(newName);
+      // The new profile starts with what was picked from the one selected now.
+      await createProfile(newName, carryOver(store.profiles[store.activeProfileId]?.autofillData, carryPick));
       setNewName('');
+      setCarryPick(ALL_SECTIONS);
       setCreating(false);
       await refresh();
     } catch (e) {
@@ -111,7 +117,7 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
           <span className="h-2 w-2 shrink-0 rounded-full bg-onextap-primary" />
           <span className="truncate">{active?.name || 'Default'}</span>
         </span>
-        <ChevronDown size={16} className={`shrink-0 text-onextap-dark/50 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={16} className={`shrink-0 text-onextap-dark/50 dark:text-[#9AB07A] transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
@@ -132,11 +138,11 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
                     <input
                       value={renameValue}
                       onChange={(e) => { setRenameValue(e.target.value.slice(0, MAX_PROFILE_NAME_LENGTH)); setRenameError(''); }}
-                      className="w-full rounded-lg border border-onextap-primary/30 px-2 py-1.5 text-sm"
+                      className="w-full rounded-lg border border-onextap-primary/30 px-2 py-1.5 text-sm dark:bg-onextap-night"
                       placeholder="Profile name"
                       maxLength={MAX_PROFILE_NAME_LENGTH}
                     />
-                    <p className="mt-1 text-[10px] text-onextap-dark/45">{renameValue.length}/{MAX_PROFILE_NAME_LENGTH}</p>
+                    <p className="mt-1 text-[10px] text-onextap-dark/45 dark:text-[#9AB07A]">{renameValue.length}/{MAX_PROFILE_NAME_LENGTH}</p>
                     {renameError && <p className="mt-1 text-xs text-red-600">{renameError}</p>}
                     <div className="mt-2 flex gap-2">
                       <button type="button" onClick={() => handleRename(p.id)} className="rounded-lg bg-onextap-primary px-2.5 py-1 text-xs text-white font-medium">Save</button>
@@ -157,7 +163,7 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
                       type="button"
                       title="Rename"
                       onClick={() => { setRenamingId(p.id); setRenameValue(p.name); setRenameError(''); }}
-                      className="rounded-lg p-1.5 text-onextap-dark/40 hover:bg-onextap-primary/10 hover:text-onextap-primary"
+                      className="rounded-lg p-1.5 text-onextap-dark/40 hover:bg-onextap-primary/10 hover:text-onextap-primary dark:text-[#9AB07A] dark:hover:text-[#E8EFD8]"
                     >
                       <Settings size={13} />
                     </button>
@@ -166,7 +172,7 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
                         type="button"
                         title="Delete"
                         onClick={() => setDeleteConfirmId(p.id)}
-                        className="rounded-lg p-1.5 text-onextap-dark/40 hover:bg-red-50 hover:text-red-500"
+                        className="rounded-lg p-1.5 text-onextap-dark/40 hover:bg-red-50 hover:text-red-500 dark:text-[#9AB07A]"
                       >
                         <Trash2 size={13} />
                       </button>
@@ -183,22 +189,39 @@ const ProfileSwitcher = ({ compact = false, onProfileChange }) => {
                   value={newName}
                   onChange={(e) => { setNewName(e.target.value.slice(0, MAX_PROFILE_NAME_LENGTH)); setNewNameError(''); }}
                   placeholder="Profile name"
-                  className="w-full rounded-lg border border-onextap-primary/30 px-2 py-1.5 text-sm"
+                  className="w-full rounded-lg border border-onextap-primary/30 px-2 py-1.5 text-sm dark:bg-onextap-night"
                   maxLength={MAX_PROFILE_NAME_LENGTH}
                   autoFocus
                 />
-                <p className="mt-1 text-[10px] text-onextap-dark/45">{newName.length}/{MAX_PROFILE_NAME_LENGTH}</p>
+                <p className="mt-1 text-[10px] text-onextap-dark/45 dark:text-[#9AB07A]">{newName.length}/{MAX_PROFILE_NAME_LENGTH}</p>
                 {newNameError && <p className="mt-1 text-xs text-red-600">{newNameError}</p>}
+                <p className="mt-2 text-[11px] font-medium text-onextap-dark/60 dark:text-[#9AB07A]">Carry over from {active?.name || 'Default'}</p>
+                <div role="group" aria-label="Fields to carry over" className="mt-1 flex flex-wrap gap-1">
+                  {ALL_SECTIONS.map((label) => {
+                    const on = carryPick.includes(label);
+                    return (
+                      <button
+                        key={label}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setCarryPick(on ? carryPick.filter((l) => l !== label) : [...carryPick, label])}
+                        className={`rounded-full border px-2 py-0.5 text-[11px] ${on ? 'border-onextap-dark bg-onextap-dark text-white dark:border-onextap-primary dark:bg-onextap-primary' : 'border-onextap-primary/25 text-onextap-dark/60 dark:text-[#9AB07A]'}`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={handleCreate} className="rounded-lg bg-onextap-dark px-2.5 py-1 text-xs text-white font-medium">Create</button>
-                  <button type="button" onClick={() => { setCreating(false); setNewName(''); setNewNameError(''); }} className="rounded-lg border border-onextap-primary/20 px-2.5 py-1 text-xs">Cancel</button>
+                  <button type="button" onClick={handleCreate} className="rounded-lg bg-onextap-dark px-2.5 py-1 text-xs text-white font-medium dark:bg-onextap-primary">Create</button>
+                  <button type="button" onClick={() => { setCreating(false); setNewName(''); setNewNameError(''); setCarryPick(ALL_SECTIONS); }} className="rounded-lg border border-onextap-primary/20 px-2.5 py-1 text-xs">Cancel</button>
                 </div>
               </div>
             ) : (
               <button
                 type="button"
                 onClick={() => setCreating(true)}
-                className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-medium text-onextap-primary hover:bg-onextap-primary/10"
+                className="flex w-full items-center gap-2 px-3 py-2.5 text-sm font-medium text-onextap-primary hover:bg-onextap-primary/10 dark:text-onextap-olive-pale"
               >
                 <Plus size={14} /> New Profile
               </button>

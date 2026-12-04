@@ -14,12 +14,7 @@ import { fileURLToPath } from 'node:url';
 // the API.
 // reuseExistingServer is off: a server already on 5173 is most likely
 // `npm run dev` with the repo's real .env, and the run stops instead.
-//
-// Two projects, run one after the other (workers: 1, one port 5173):
-//   extension  this build (tests/extension.spec.js, tests/cover-handoff.spec.js);
-//   legacy     store 1.0.2 (tests/extension-legacy.spec.js), skipped unless
-//              E2E_LEGACY_EXTENSION_PATH points at an unpacked copy of it.
-// `--project legacy` runs the second alone.
+// One worker: there is one port 5173.
 export default defineConfig({
   testDir: './tests',
   timeout: 90000,
@@ -31,8 +26,7 @@ export default defineConfig({
     trace: 'off'
   },
   projects: [
-    { name: 'extension', testMatch: /(^|[\\/])(extension|cover-handoff|autofill-dropdowns)\.spec\.js$/ },
-    { name: 'legacy', testMatch: /(^|[\\/])extension-legacy\.spec\.js$/ }
+    { name: 'extension', testMatch: /(^|[\\/])(extension|cover-handoff|autofill-dropdowns)\.spec\.js$/ }
   ],
   webServer: {
     command: 'npm run dev -- --port 5173 --strictPort',

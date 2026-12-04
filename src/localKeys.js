@@ -10,7 +10,7 @@
  *   - the resume library;
  *   - the settings: the application type, and the consent flags (src/consent.js
  *     writes nothing yet, and is listed so the day it does is covered);
- *   - store 1.0.2's tour flag, which nothing here writes any more;
+ *   - Premium's signed pass for custom forms;
  *   - the Supabase session, under the key src/supabaseClient.js names.
  * The avatar is not here: the dashboard keeps it in the website's
  * localStorage, which deleting the account clears on its own.
@@ -42,13 +42,8 @@ export const APPLICATION_TYPE_KEY = 'onextap_application_type';
 export const COOKIE_NOTICE_SEEN_KEY = 'onextap_cookie_notice_seen';
 export const ANALYTICS_CONSENT_KEY = 'onextap_analytics_consent';
 
-/**
- * Legacy: store 1.0.2's popup wrote its first-run tour flag here, in
- * chrome.storage.local. Nothing in src/ writes it now (the website's dashboard
- * keeps a flag of the same name in its own localStorage); listed so a 1.0.2
- * install that updates and then deletes the account loses it too.
- */
-export const LEGACY_TUTORIAL_SEEN_KEY = 'onextap_tutorial_seen';
+/** Premium's signed pass for custom forms. src/formsPass.js reads it; ONEXTAP_SET_FORMS_PASS writes it. */
+export const FORMS_PASS_KEY = 'onextap_forms_pass';
 
 /** @type {readonly string[]} */
 export const LOCAL_KEYS = Object.freeze([
@@ -58,7 +53,7 @@ export const LOCAL_KEYS = Object.freeze([
   APPLICATION_TYPE_KEY,
   COOKIE_NOTICE_SEEN_KEY,
   ANALYTICS_CONSENT_KEY,
-  LEGACY_TUTORIAL_SEEN_KEY,
+  FORMS_PASS_KEY,
   // null in a build without Supabase settings (and in bare Node, which has no
   // import.meta.env): there is no session to keep.
   supabaseStorageKey(import.meta.env?.VITE_SUPABASE_URL),

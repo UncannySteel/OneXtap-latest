@@ -308,8 +308,8 @@ if (!window.__onextapAutofillLoaded) {
    * 'number', 'answer' (yes / no / decline, and quantities), or none for
    * plain text. `hints` break ties between options that match equally.
    *
-   * The list is the profile's fixed schema PLUS the user's own
-   * `customFields`, which lead it — see the block where they are built for
+   * The list is the profile's fixed schema PLUS the user's own Premium
+   * `customForms` and `customFields`, which lead it in that order — see the block where they are built for
    * why that position is load-bearing. Adding a field to the profile that
    * autofill should know about means adding an entry here; a value with no
    * entry is stored and never used.
@@ -384,13 +384,37 @@ if (!window.__onextapAutofillLoaded) {
     // Kind 'answer': custom fields are mostly the questions a profile has no
     // slot for ("Authorized to work", "Years of experience"), so a dropdown
     // compares them as yes / no / decline and as quantities.
+    const toAnswerIntent = (field) => ({
+      keywords: [normalizeForMatch(field && field.label)],
+      value: field && typeof field.value === 'string' ? field.value : '',
+      kind: 'answer',
+    });
+    const longEnough = (intent) => intent.keywords[0].length >= 3;
     const customIntents = (Array.isArray(p.customFields) ? p.customFields : [])
-      .map((field) => ({
-        keywords: [normalizeForMatch(field && field.label)],
-        value: field && typeof field.value === 'string' ? field.value : '',
-        kind: 'answer',
-      }))
-      .filter((intent) => intent.keywords[0].length >= 3);
+      .map(toAnswerIntent)
+      .filter(longEnough);
+
+    // ── Custom forms (Premium) ────────────────────────────────────────────
+    //
+    // Forms the user built on the dashboard: a name, an optional site, and
+    // question/answer rows. They lead even the custom fields, because a form
+    // written for this site knows this site's questions best; a form with a
+    // site goes ahead of one without. A site matches its subdomains too, and
+    // is compared without scheme, "www.", port or path, however it was typed.
+    // The popup sends them only while the extension holds a Premium pass the
+    // server signed (src/formsPass.js); without one the list arrives empty.
+    const host = String(location.hostname || '').toLowerCase().replace(/^www\./, '');
+    const siteOf = (form) => String(form.site || '').trim().toLowerCase()
+      .replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^www\./, '').split(/[/?#:]/)[0];
+    const onThisSite = (form) => {
+      const site = siteOf(form);
+      return !site || host === site || host.endsWith(`.${site}`);
+    };
+    const formIntents = (Array.isArray(p.customForms) ? p.customForms : [])
+      .filter((form) => form && Array.isArray(form.fields) && onThisSite(form))
+      .sort((a, b) => Number(!!siteOf(b)) - Number(!!siteOf(a)))
+      .flatMap((form) => form.fields.map(toAnswerIntent))
+      .filter(longEnough);
 
     // ── Education: the highest degree's row ───────────────────────────────
     //
@@ -417,6 +441,7 @@ if (!window.__onextapAutofillLoaded) {
 
     // Raw intent list — specific entries before generic ones
     const raw = [
+      ...formIntents,
       ...customIntents,
       // ── Name fields (specific before generic) ──────────────────────────────
       {
@@ -1419,21 +1444,12 @@ if (!window.__onextapAutofillLoaded) {
    * document.body only on a page with no form controls (else ''); then
    * collapses whitespace and caps at 8000 chars.
    *
-   * NOTE: scrapeJobPage() in extension/background.js does the same job for
-   * the service worker, which cannot call into this file — it must be a
-   * self-contained function it can serialise into the page. Both open with
-   * the same SELECTORS literal, and test/rules/rule5-scraper-selectors.test.js
-   * fails if the two copies differ, so a selector fix goes into both. Only
-   * this one reads the *Academic lists (school / university / essay markup
-   * for the college and scholarship application types).
-   *
    * @returns {{ company: string, description: string }}
    */
   function scrapePageContext() {
-    // Identical in scrapeJobPage() (extension/background.js): change both or
-    // neither. companyAcademic and descriptionAcademic are read only here, on
-    // purpose: the job-page scraper must not take a "school" class for the
-    // employer. Each academic list is tried after its job-board list.
+    // The *Academic lists (school / university / essay markup, for the
+    // college and scholarship application types) are each tried after their
+    // job-board list. test/rules/scraper-behaviour.test.js runs this function.
     const SELECTORS = {
       siteName: 'meta[property="og:site_name"]',
       company: [
@@ -1899,10 +1915,8 @@ if (!window.__onextapAutofillLoaded) {
 
     /**
      * The role the page is for: a job-title heading, else the first part of
-     * its og:title or title. Only the button asks for it: scrapeJobPage() in
-     * the worker has no role (SCRAPE_ACTIVE_TAB answers as 1.0.2 did), so
-     * this list has no twin to keep in step (CLAUDE.md rule 5). Anything
-     * inside a form or a label is the applicant's field, not the job.
+     * its og:title or title. Only the button asks for it. Anything inside a
+     * form or a label is the applicant's field, not the job.
      */
     function scrapeRole() {
       const tidy = (text) => String(text || '').replace(/\s+/g, ' ').trim();

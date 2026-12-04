@@ -619,5 +619,12 @@ export function mergeParsedResumeIntoProfile(prev, parsed) {
     value: str(asObject(f).value),
   }));
 
+  // Premium's custom forms, likewise the editor's alone. Shape only.
+  next.customForms = asArray(base.customForms).map((f) => ({
+    name: str(asObject(f).name),
+    site: str(asObject(f).site),
+    fields: asArray(asObject(f).fields).map((q) => ({ label: str(asObject(q).label), value: str(asObject(q).value) })),
+  }));
+
   return next;
 }

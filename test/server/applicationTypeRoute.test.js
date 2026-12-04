@@ -149,9 +149,3 @@ test('an essay cover letter is charged as a cover letter, with no Improve rule',
   assert.equal(res.body.charge.charged, true);
   assert.ok(res.body.charge.allowanceId, 'its re-run is granted, as for a job\'s cover letter');
 });
-
-test('a legacy userPrompt keeps its text as sent; only the system turn follows the type', async () => {
-  const { system, user } = await turnsFor({ userPrompt: 'Write my essay.', taskHint: TASK, styleHint: STYLE, applicationType: 'college' });
-  assert.equal(user, 'Write my essay.');
-  assert.equal(system, buildGroqAnswerSystemInstruction(TASK, STYLE, 'college'));
-});

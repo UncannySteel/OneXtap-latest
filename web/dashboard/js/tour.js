@@ -25,7 +25,7 @@ export function tourSteps(shown) {
     named('my-profiles') && {
       target: '.nav-link[data-id="my-profiles"]',
       title: 'Start with your profile',
-      text: 'Add your details, education, experience and skills — or upload a resume and they are filled in for you.',
+      text: 'Add your details, education, experience and skills — or upload a resume and they are filled in for you. On Premium, build your own forms there too: any site’s questions, answered every time.',
     },
     named('answer-studio') && {
       target: '.nav-link[data-id="answer-studio"]',
@@ -35,7 +35,7 @@ export function tourSteps(shown) {
     {
       target: '#settings-trigger',
       title: 'Your account',
-      text: 'Your credits, your plan and your account settings live here.',
+      text: 'Your credits, your plan and your account settings live here. Premium adds custom forms and takes the limits off the AI.',
     },
   ].filter(Boolean);
 }

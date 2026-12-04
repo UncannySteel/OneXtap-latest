@@ -124,7 +124,7 @@ export function mount(body, ctx) {
   fill(body,
     h('div.ws-toolbar', null, switcher.el,
       h('p.ws-toolbar-note', null, 'Saved answers belong to the selected profile, and the extension fills from them.')),
-    section({ num: 1, label: 'Write', title: 'Answer a question', desc: 'Type the question, paste the job description if you have it, and let the AI draft or sharpen your answer.' }, editor),
+    section({ label: 'Write', title: 'Answer a question', desc: 'Type the question, paste the job description if you have it, and let the AI draft or sharpen your answer.' }, editor),
     savedSec);
 
   // Typing a new question starts a new answer, unless one is being edited.
@@ -185,7 +185,7 @@ export function mount(body, ctx) {
 
   function renderSaved() {
     const vault = profile.vault || [];
-    fill(savedSec, section({ num: 2, label: 'Saved', title: `Saved answers${vault.length ? ` (${vault.length})` : ''}` },
+    fill(savedSec, section({ label: 'Saved', title: `Saved answers${vault.length ? ` (${vault.length})` : ''}` },
       vault.length
         ? h('div.saved', null, vault.map((item) => h('article.saved-item', { class: item.id === activeId ? 'is-active' : '' },
           h('h4.saved-q', null, item.question),

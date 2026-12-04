@@ -1,21 +1,19 @@
 import { h, ico, uid } from './dom.js';
 
 // The workspaces' controls, in the landing page's language on the oat sheet:
-// hairline-ruled sections with a numbered label, mono field keys over white
+// hairline-ruled sections with a label, mono field keys over white
 // fields, ink pills that turn citrine, muted tints for anything that has to
 // be said (amber: take note; clay: failed; slate: for your information).
 // Styles: css/workspaces.css.
 
 /**
- * A chapter-style section of a workspace: a numbered label beside its title,
+ * A chapter-style section of a workspace: a label beside its title,
  * over a hairline, then the substance.
  */
-export function section({ num, label, title, desc, id, className }, ...content) {
+export function section({ label, title, desc, id, className }, ...content) {
   const headId = id || uid('sec');
   return h('section.ws-sec', { class: className, 'aria-labelledby': headId },
-    h('p.label.ws-sec-label', null,
-      num != null && h('span.ws-num', null, String(num).padStart(2, '0')),
-      label),
+    h('p.label.ws-sec-label', null, label),
     h('div.ws-sec-main', null,
       (title || desc) && h('div.ws-sec-head', null,
         title && h('h3.ws-sec-title', { id: headId }, title),

@@ -54,7 +54,7 @@ answers, cover letters — stays on the device.
 |---|---|---|
 | G1 | Cut the time to fill an application form to one click | `AUTOFILL_TRIGGERED` keyword-matching pass in `public/content.js` |
 | G2 | Remove retyping of long-form answers | Answer vault per profile, plus AI rewrite |
-| G3 | Make AI answers specific to the posting on screen | Page scrape (`SCRAPE_ACTIVE_TAB`) feeds the generation prompt |
+| G3 | Make AI answers specific to the posting on screen | The job page's text (the job-page button's handoff, or pasted) feeds the generation prompt |
 | G4 | Keep personal data off the vendor's servers | Local-only storage; Supabase holds account + billing only |
 | G5 | Make paid AI usage tamper-proof | All credit reads/writes are server-side; RLS blocks client writes |
 | G6 | Serve adjacent application types, not just jobs | Four application types relabel the UI |

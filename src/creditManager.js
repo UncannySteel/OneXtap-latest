@@ -79,20 +79,6 @@ export const creditManager = {
     }
   },
 
-  /**
-   * Deduct one credit after successful AI generation.
-   * Premium users are not charged.
-   * @returns {Promise<{success: boolean, remaining: number, isPremium?: boolean, error?: string}>}
-   */
-  deductCredit: async () => {
-    try {
-      return await authFetch('/api/credits/deduct', { method: 'POST' });
-    } catch (error) {
-      log.error('Error deducting credit:', error);
-      return { success: false, remaining: 0, error: error.message };
-    }
-  },
-
   // There is no refundCredit. The server's POST /api/credits/refund handed a
   // credit back to anyone who asked, with nothing to prove a charge, and was
   // removed (see the note where it stood, now in server/routes/credits.js). A client cannot
@@ -143,6 +129,22 @@ export const creditManager = {
     } catch (error) {
       log.warn('Subscription check failed:', error.message);
       return { isPremium: false, error: error.message };
+    }
+  },
+
+  /**
+   * Premium's signed pass for custom forms (GET /api/forms-pass). `pass` is
+   * null on a free plan; `error` is set when it could not be read.
+   * @returns {Promise<{pass: string|null, error?: string}>}
+   */
+  getFormsPass: async () => {
+    try {
+      const data = await authFetch('/api/forms-pass');
+      return { pass: typeof data.pass === 'string' ? data.pass : null, error: undefined };
+    } catch (error) {
+      const msg = error?.message || String(error);
+      log.warn('[creditManager] Forms pass unavailable:', msg);
+      return { pass: null, error: msg };
     }
   },
 

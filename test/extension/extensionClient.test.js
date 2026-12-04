@@ -2,7 +2,7 @@
  * src/extensionClient.js, the website's and the popup's side of the protocol
  * (docs/extension-protocol.md): which extension to address
  * (resolveExtensionId, completion plan item 29), what is installed
- * (getExtensionInfo: current / legacy / absent), and what a profile sync
+ * (getExtensionInfo: current / absent), and what a profile sync
  * achieved. Run with `chrome` absent (the website without the extension),
  * as a web page sees it, and inside the extension.
  */
@@ -67,7 +67,8 @@ function installChrome(answer, { runtimeId } = {}) {
 }
 
 const CURRENT_HELLO = { success: true, version: '1.0.4', protocol: 2, capabilities: ['profile-sync'] };
-const LEGACY_HELLO = { success: false, error: 'Unknown action: ONEXTAP_HELLO' };
+// An extension older than 1.0.4 knows no ONEXTAP_HELLO.
+const OLD_HELLO = { success: false, error: 'Unknown action: ONEXTAP_HELLO' };
 
 /** An extension that answers HELLO with `hello` and the sync with `sync`. */
 const extension = (hello, sync = { success: true }) => (msg) =>
@@ -133,10 +134,10 @@ test('current: ONEXTAP_HELLO answered, with the version and capabilities, from t
   assert.deepEqual(sent, [{ id: STORE_ID, msg: { type: 'ONEXTAP_HELLO' } }]);
 });
 
-test('legacy: store 1.0.2 says "Unknown action"', { skip }, async () => {
+test('absent: an extension older than 1.0.4 says "Unknown action"', { skip }, async () => {
   at('https://www.onextap.com/dashboard/');
-  installChrome(() => LEGACY_HELLO);
-  assert.deepEqual(await client.getExtensionInfo(), { state: 'legacy', version: null, protocol: null, capabilities: [] });
+  installChrome(() => OLD_HELLO);
+  assert.deepEqual(await client.getExtensionInfo(), { state: 'absent', version: null, protocol: null, capabilities: [] });
 });
 
 test('absent: chrome.runtime.lastError (not installed, or not reachable)', { skip }, async () => {
@@ -220,11 +221,11 @@ test('sync, current: sent, confirmed, synced', { skip }, async () => {
   assert.ok(sent.every((s) => s.id === STORE_ID));
 });
 
-test('sync, legacy: still sent (it helps a fresh install), but 1.0.2\'s success is not "synced"', { skip }, async () => {
+test('sync, an extension older than 1.0.4: absent, nothing sent', { skip }, async () => {
   at('https://www.onextap.com/dashboard/');
-  const sent = installChrome(extension(LEGACY_HELLO, { success: true }));
-  assert.deepEqual(await client.syncProfileToExtension(PROFILE), { state: 'legacy', synced: false, version: null });
-  assert.deepEqual(sent[1].msg, { type: 'ONEXTAP_SYNC_DATA', payload: PROFILE });
+  const sent = installChrome(extension(OLD_HELLO, { success: true }));
+  assert.deepEqual(await client.syncProfileToExtension(PROFILE), { state: 'absent', synced: false, version: null });
+  assert.deepEqual(sent.map((s) => s.msg), [{ type: 'ONEXTAP_HELLO' }]);
 });
 
 test('sync, absent: nothing sent', { skip }, async () => {
@@ -275,20 +276,77 @@ test('sync, current without profile-sync: its success does not mean the popup se
   assert.equal((await client.syncProfileToExtension(PROFILE)).synced, false);
 });
 
+test('sync: a profile with no first name, email or answer is never sent, so a blank dashboard cannot wipe the extension', { skip }, async () => {
+  at('https://www.onextap.com/dashboard/');
+  const sent = installChrome(extension(CURRENT_HELLO));
+  // The case that wiped 1.0.5: signed back in after Log out, one template added.
+  const blank = { firstName: '', email: '', vault: [], coverLetters: [{ id: 't1', body: 'Dear…' }], _activeProfileId: 'default' };
+  for (const profile of [blank, {}, null]) {
+    assert.deepEqual(await client.syncProfileToExtension(profile), { state: null, synced: false, version: null });
+  }
+  assert.deepEqual(sent, []);
+  assert.equal((await client.syncProfileToExtension({ vault: [{ id: 'a' }] })).synced, true);
+});
+
+// ---------- readExtensionProfiles ----------
+
+const READ_HELLO = { ...CURRENT_HELLO, version: '1.0.6', capabilities: ['profile-sync', 'profile-read'] };
+const COPY = { onextap_profiles: { profiles: { default: { name: 'Default' } }, activeProfileId: 'default' }, user_profile: { firstName: 'Ada' } };
+
+test('read: a build with profile-read hands over its two keys', { skip }, async () => {
+  at('https://www.onextap.com/dashboard/');
+  const sent = installChrome(extension(READ_HELLO, { success: true, ...COPY }));
+  assert.deepEqual(await client.readExtensionProfiles(), COPY);
+  assert.deepEqual(sent.map((s) => s.msg), [{ type: 'ONEXTAP_HELLO' }, { type: 'ONEXTAP_GET_PROFILES' }]);
+  installChrome(extension(READ_HELLO, { success: true, onextap_profiles: null }));
+  assert.deepEqual(await client.readExtensionProfiles(), { onextap_profiles: null, user_profile: null });
+});
+
+test('read: null, without asking, from 1.0.5 and older, or no extension', { skip }, async () => {
+  at('https://www.onextap.com/dashboard/');
+  for (const hello of [CURRENT_HELLO, OLD_HELLO]) {
+    const sent = installChrome(extension(hello, { success: true, ...COPY }));
+    assert.equal(await client.readExtensionProfiles(), null);
+    assert.deepEqual(sent.map((s) => s.msg), [{ type: 'ONEXTAP_HELLO' }]);
+  }
+  delete globalThis.chrome;
+  assert.equal(await client.readExtensionProfiles(), null);
+});
+
+test('read: null when the read is refused or fails', { skip }, async () => {
+  at('https://www.onextap.com/dashboard/');
+  for (const reply of [{ success: false, error: 'Not accepted from this sender: ONEXTAP_GET_PROFILES' }, { lastError: 'The message port closed before a response was received.' }, null]) {
+    installChrome(extension(READ_HELLO, reply));
+    assert.equal(await client.readExtensionProfiles(), null);
+  }
+});
+
+// ---------- setExtensionFormsPass ----------
+
+test('forms pass: sent only to a build with forms-pass', { skip }, async () => {
+  at('https://www.onextap.com/dashboard/');
+  let sent = installChrome(extension(READ_HELLO, { success: true }));
+  assert.equal(await client.setExtensionFormsPass('a.b'), false);
+  assert.deepEqual(sent.map((s) => s.msg), [{ type: 'ONEXTAP_HELLO' }]);
+  sent = installChrome(extension({ ...READ_HELLO, capabilities: ['forms-pass'] }, { success: true }));
+  assert.equal(await client.setExtensionFormsPass('a.b'), true);
+  assert.deepEqual(sent.map((s) => s.msg).at(-1), { type: 'ONEXTAP_SET_FORMS_PASS', pass: 'a.b' });
+});
+
 // ---------- sendToExtension ----------
 
 test('sendToExtension rejects with no chrome, as before', { skip }, async () => {
-  await assert.rejects(client.sendToExtension('SCRAPE_ACTIVE_TAB'), /Extension context not available/);
+  await assert.rejects(client.sendToExtension('GET_COVER_HANDOFF'), /Extension context not available/);
 });
 
 test('sendToExtension: the reply, or the runtime error as a rejection', { skip }, async () => {
   at(`chrome-extension://${UNPACKED_ID}/index.html`);
   const sent = installChrome(() => ({ success: true, context: { company: 'Acme', description: '' } }), { runtimeId: UNPACKED_ID });
-  assert.deepEqual(await client.sendToExtension('SCRAPE_ACTIVE_TAB'), { success: true, context: { company: 'Acme', description: '' } });
-  assert.deepEqual(sent, [{ id: null, msg: { action: 'SCRAPE_ACTIVE_TAB' } }]);
+  assert.deepEqual(await client.sendToExtension('GET_COVER_HANDOFF'), { success: true, context: { company: 'Acme', description: '' } });
+  assert.deepEqual(sent, [{ id: null, msg: { action: 'GET_COVER_HANDOFF' } }]);
 
   installChrome(() => ({ lastError: 'Receiving end does not exist.' }), { runtimeId: UNPACKED_ID });
-  await assert.rejects(client.sendToExtension('SCRAPE_ACTIVE_TAB'), /Receiving end does not exist/);
+  await assert.rejects(client.sendToExtension('GET_COVER_HANDOFF'), /Receiving end does not exist/);
 });
 
 test('getIconUrl: the extension\'s icon inside it, the site\'s outside', { skip }, () => {

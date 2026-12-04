@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowRight, Briefcase, Clipboard, ExternalLink, FileText, Layout, MessageSquare, PenTool, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useLayoutEffect, useCallback } from 'react';
+import { ArrowRight, Briefcase, Clipboard, ExternalLink, FileText, Layout, MessageSquare, Moon, PenTool, Sparkles, Sun } from 'lucide-react';
 import { getApplicationType, setApplicationType } from '../../applicationTypeStorage';
 import { APPLICATION_TYPES, getApplicationTypeConfig, hasTypeChoice } from '../../applicationTypes';
 import { AUTOFILL_SECTION_META, DEFAULT_SECTION_TOGGLES } from '../../autofillSections';
 import { getIconUrl } from '../../extensionClient';
-import { getActiveLegacyProfile, loadProfileStore } from '../../profileStore';
+import { customFormsAllowed } from '../../formsPass';
+import { getActiveLegacyProfile, hasSavedProfile, loadProfileStore } from '../../profileStore';
 import Toast from '../shared/Toast';
 import ProfileSwitcher from '../shared/ProfileSwitcher';
 import CoverLetterPanel from '../shared/CoverLetterPanel';
@@ -26,6 +27,23 @@ const POPUP_TABS = [
   { id: 'answers', feature: 'vault', label: () => 'Saved Answers', icon: MessageSquare },
   { id: 'cover', feature: 'coverLetter', label: (config) => config.coverLetterLabel, icon: FileText },
 ];
+
+// Store 1.0.2's key and values ('true'/'false'), so a choice made there
+// carries over. The popup page's own localStorage: a display setting, not
+// profile data, so it is not in src/localKeys.js.
+const DARK_MODE_KEY = 'onextap_dark_mode';
+
+/** The saved choice, else the system's. */
+const readDarkMode = () => {
+  try {
+    const stored = localStorage.getItem(DARK_MODE_KEY);
+    if (stored !== null) return stored === 'true';
+  } catch { /* storage blocked: follow the system */ }
+  return !!window.matchMedia?.('(prefers-color-scheme: dark)').matches;
+};
+
+const NOTHING_SAVED = 'Nothing saved yet. Open the Dashboard';
+const CANT_FILL = "Onextap can't fill this page";
 
 // --- POPUP VIEW (Landing - Animated, two states: signed-in vs onboarding) ---
 /**
@@ -58,6 +76,7 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
   const [popupTab, setPopupTab] = useState('autofill');
   const [status, setStatus] = useState('Autofill Application');
   const [hasProfile, setHasProfile] = useState(false);
+  const [formsPaused, setFormsPaused] = useState(false);
   const [checking, setChecking] = useState(true);
   const [savedAnswers, setSavedAnswers] = useState([]);
   const [coverLetterCount, setCoverLetterCount] = useState(0);
@@ -66,6 +85,15 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
   const [popupToast, setPopupToast] = useState({ message: '', type: 'success', visible: false });
   const [coverPanelKey, setCoverPanelKey] = useState(0);
   const [applicationType, setApplicationTypeState] = useState('job');
+  const [darkMode, setDarkMode] = useState(readDarkMode);
+
+  // Before paint, so the popup never flashes light.
+  useLayoutEffect(() => { document.documentElement.classList.toggle('dark', darkMode); }, [darkMode]);
+
+  const toggleDarkMode = () => {
+    setDarkMode(!darkMode);
+    try { localStorage.setItem(DARK_MODE_KEY, String(!darkMode)); } catch { /* not remembered */ }
+  };
 
   const popupAppConfig = getApplicationTypeConfig(applicationType);
   const popupTabs = POPUP_TABS
@@ -80,8 +108,8 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
 
   const refreshProfileState = useCallback(async () => {
     const profile = await getActiveLegacyProfile();
-    const has = !!profile && (profile.firstName || profile.email || profile.vault?.length);
-    setHasProfile(!!has);
+    setHasProfile(hasSavedProfile(profile));
+    setFormsPaused(!!profile?.customForms?.length && !(await customFormsAllowed()));
     setSavedAnswers(profile?.vault || []);
     const store = await loadProfileStore();
     const active = store.profiles[store.activeProfileId];
@@ -169,10 +197,14 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
     const profile = await getActiveLegacyProfile();
 
     if (!profile) {
-      setStatus('No Profile - Open Dashboard');
+      setStatus(NOTHING_SAVED);
       setTimeout(() => setStatus('Autofill Application'), 3000);
       return;
     }
+
+    // The server-signed pass decides, not a flag anyone can edit (src/formsPass.js).
+    const formsOn = profile.customForms?.length ? await customFormsAllowed() : false;
+    setFormsPaused(!!profile.customForms?.length && !formsOn);
 
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id) {
@@ -180,7 +212,7 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
         await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
       } catch (err) {
         log.error('Onextap: Failed to inject content script:', err);
-        setStatus('Error: Cannot access this page');
+        setStatus(CANT_FILL);
         setTimeout(() => setStatus('Autofill Application'), 3000);
         return;
       }
@@ -191,11 +223,11 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
 
       chrome.tabs.sendMessage(tab.id, {
         action: 'AUTOFILL_TRIGGERED',
-        profile,
+        profile: formsOn ? profile : { ...profile, customForms: [] },
         sections: sectionsPayload,
       }, (res) => {
         if (chrome.runtime.lastError) {
-          setStatus('Error: ' + chrome.runtime.lastError.message);
+          setStatus(CANT_FILL);
           setTimeout(() => setStatus('Autofill Application'), 3000);
           return;
         }
@@ -203,7 +235,9 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
         const filledMsg = typeof filledCount === 'number'
           ? `Filled ${filledCount} field${filledCount === 1 ? '' : 's'}`
           : null;
-        setStatus(filledMsg || (res?.success === false ? 'Error: ' + (res?.error || 'Failed') : 'Done'));
+        // Nothing filled from nothing saved: say where to save it.
+        if (filledCount === 0 && !hasProfile) setStatus(NOTHING_SAVED);
+        else setStatus(filledMsg || (res?.success === false ? 'Error: ' + (res?.error || 'Failed') : 'Done'));
         setTimeout(() => setStatus('Autofill Application'), 2000);
       });
     } else {
@@ -236,15 +270,27 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
             <img src={getIconUrl()} alt="Onextap" className="h-8 w-8 shrink-0 object-contain" />
             <span className="text-base font-semibold tracking-tight text-onextap-dark dark:text-[#E8EFD8]">Onextap</span>
           </div>
-          {hasProfile && (
+          <div className="flex items-center gap-1">
+            {hasProfile && (
+              <button
+                onClick={onLaunchDashboard}
+                className="flex items-center gap-1.5 text-onextap-dark/60 hover:text-onextap-primary hover:bg-white/60 py-1.5 px-2.5 rounded-xl text-xs font-medium transition-all dark:text-[#9AB07A] dark:hover:text-[#E8EFD8] dark:hover:bg-onextap-night-card"
+              >
+                <Layout size={14} className="shrink-0" />
+                Dashboard
+              </button>
+            )}
             <button
-              onClick={onLaunchDashboard}
-              className="flex items-center gap-1.5 text-onextap-dark/60 hover:text-onextap-primary hover:bg-white/60 py-1.5 px-2.5 rounded-xl text-xs font-medium transition-all"
+              type="button"
+              onClick={toggleDarkMode}
+              aria-label="Dark mode"
+              aria-pressed={darkMode}
+              title={darkMode ? 'Light mode' : 'Dark mode'}
+              className="rounded-xl p-1.5 text-onextap-dark/60 hover:text-onextap-primary hover:bg-white/60 transition-all dark:text-[#9AB07A] dark:hover:text-[#E8EFD8] dark:hover:bg-onextap-night-card"
             >
-              <Layout size={14} className="shrink-0" />
-              Dashboard
+              {darkMode ? <Sun size={14} className="shrink-0" /> : <Moon size={14} className="shrink-0" />}
             </button>
-          )}
+          </div>
         </div>
         {hasProfile && (
           <>
@@ -293,11 +339,12 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
                 className={`flex-1 flex items-center justify-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-semibold transition-all ${
                   activeTab === t.id
                     ? 'bg-onextap-primary text-white shadow-sm'
-                    : 'text-onextap-dark/60 hover:bg-white/80 dark:text-[#9AB07A]'
+                    : 'text-onextap-dark/60 hover:bg-white/80 dark:text-[#9AB07A] dark:hover:bg-onextap-night'
                 }`}
               >
                 <t.icon size={12} className="shrink-0" />
-                <span className="truncate">{t.label}</span>
+                {/* Wraps rather than truncates: "Cover Letter" stays whole at large text sizes. */}
+                <span className="min-w-0 text-center leading-tight">{t.label}</span>
               </button>
             ))}
           </div>
@@ -331,7 +378,7 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
                 {onLaunchJobMatches && popupAppConfig.features.jobMatches && (
                   <button
                     onClick={onLaunchJobMatches}
-                    className="w-full bg-white/90 text-onextap-dark border border-onextap-primary/20 py-3 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-white hover:border-onextap-primary/35 transition-all dark:bg-onextap-night-card dark:text-[#E8EFD8] dark:border-[rgba(200,216,168,0.15)]"
+                    className="w-full bg-white/90 text-onextap-dark border border-onextap-primary/20 py-3 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-white hover:border-onextap-primary/35 transition-all dark:bg-onextap-night-card dark:text-[#E8EFD8] dark:border-[rgba(200,216,168,0.15)] dark:hover:bg-onextap-night-card"
                   >
                     <Briefcase size={16} className="shrink-0" />
                     Find matching jobs
@@ -341,17 +388,22 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
                   onClick={handleAutofill}
                   disabled={autofillDisabled}
                   title={autofillDisabled ? 'Select at least one section to fill.' : undefined}
-                  className="w-full bg-white/90 text-onextap-dark border border-onextap-primary/20 py-3.5 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-white hover:border-onextap-primary/35 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
+                  className="w-full bg-white/90 text-onextap-dark border border-onextap-primary/20 py-3.5 px-4 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 hover:bg-white hover:border-onextap-primary/35 disabled:opacity-50 disabled:cursor-not-allowed transition-all dark:bg-onextap-night-card dark:text-[#E8EFD8] dark:border-[rgba(200,216,168,0.15)] dark:hover:bg-onextap-night-card"
                 >
                   <Clipboard size={18} className="shrink-0" />
                   {autofillButtonLabel}
                 </button>
+                {formsPaused && (
+                  <p role="status" className="text-xs text-onextap-dark/60 text-center dark:text-[#9AB07A]">
+                    Custom forms are paused. Open the Dashboard to turn them back on.
+                  </p>
+                )}
               </div>
             )}
             {activeTab === 'answers' && (
               <div className="space-y-3">
                 {savedAnswers.length === 0 ? (
-                  <p className="text-sm text-onextap-dark/60 text-center py-6">No saved answers yet. Open {popupAppConfig.vaultLabel} to add some.</p>
+                  <p className="text-sm text-onextap-dark/60 text-center py-6 dark:text-[#9AB07A]">No saved answers yet. Open {popupAppConfig.vaultLabel} to add some.</p>
                 ) : (
                   savedAnswers.map((item) => (
                     <div key={item.id} className="rounded-xl border border-onextap-primary/15 bg-white/80 p-3 dark:bg-onextap-night-card">
@@ -360,7 +412,7 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
                     </div>
                   ))
                 )}
-                <button type="button" onClick={onLaunchAnswerStudio} className="w-full text-sm font-medium text-onextap-primary py-2">Manage in {popupAppConfig.vaultLabel}</button>
+                <button type="button" onClick={onLaunchAnswerStudio} className="w-full text-sm font-medium text-onextap-primary py-2 dark:text-onextap-olive-pale">Manage in {popupAppConfig.vaultLabel}</button>
               </div>
             )}
             {activeTab === 'cover' && (
@@ -376,14 +428,14 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
           /* --- Not signed in: Welcome landing - Dribbble-inspired --- */
           <div className="w-full space-y-6 max-w-[340px]">
             <div className="text-center space-y-4 opacity-0 animate-fade-up animate-delay-200" style={{ animationFillMode: 'forwards' }}>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/70 backdrop-blur-sm border border-onextap-primary/10 shadow-sm">
-                <Sparkles size={14} className="shrink-0 text-onextap-primary" />
-                <span className="text-onextap-dark/80 text-sm font-medium">Job applications, simplified</span>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/70 backdrop-blur-sm border border-onextap-primary/10 shadow-sm dark:bg-onextap-night-card dark:border-[rgba(200,216,168,0.15)]">
+                <Sparkles size={14} className="shrink-0 text-onextap-primary dark:text-onextap-olive-pale" />
+                <span className="text-onextap-dark/80 text-sm font-medium dark:text-[#E8EFD8]">Job applications, simplified</span>
               </div>
-              <h1 className="font-bold text-3xl text-onextap-dark tracking-tight leading-tight">
+              <h1 className="font-bold text-3xl text-onextap-dark tracking-tight leading-tight dark:text-[#E8EFD8]">
                 Welcome to<br />Onextap
               </h1>
-              <p className="text-sm text-onextap-dark/60 max-w-[280px] mx-auto leading-relaxed">
+              <p className="text-sm text-onextap-dark/60 max-w-[280px] mx-auto leading-relaxed dark:text-[#9AB07A]">
                 Sync your profile and autofill job forms in one click. One less thing to worry about.
               </p>
             </div>
@@ -391,28 +443,28 @@ const PopupView = ({ onLaunchDashboard, onLaunchAnswerStudio, onLaunchJobMatches
             <div className="space-y-4 opacity-0 animate-scale-in animate-delay-400" style={{ animationFillMode: 'forwards' }}>
               <button 
                 onClick={onLaunchDashboard}
-                className="w-full group relative overflow-hidden bg-onextap-dark text-white py-4 px-5 rounded-2xl text-sm font-semibold flex items-center justify-center gap-3 shadow-lg shadow-onextap-dark/20 hover:shadow-xl hover:shadow-onextap-dark/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300"
+                className="w-full group relative overflow-hidden bg-onextap-dark text-white py-4 px-5 rounded-2xl text-sm font-semibold flex items-center justify-center gap-3 shadow-lg shadow-onextap-dark/20 hover:shadow-xl hover:shadow-onextap-dark/25 hover:-translate-y-0.5 active:scale-[0.98] transition-all duration-300 dark:bg-onextap-primary"
               >
                 <ExternalLink size={20} className="shrink-0 group-hover:scale-110 transition-transform duration-300" />
                 Open Dashboard
                 <ArrowRight size={18} className="shrink-0 group-hover:translate-x-1 transition-transform duration-300" />
               </button>
 
-              <div className="relative overflow-hidden rounded-2xl bg-white/80 backdrop-blur-sm border border-onextap-primary/15 shadow-md hover:shadow-lg transition-all duration-300 group/card">
-                <div className="absolute inset-0 bg-gradient-to-br from-onextap-primary/5 to-onextap-cream/30 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300" />
+              <div className="relative overflow-hidden rounded-2xl bg-white/80 backdrop-blur-sm border border-onextap-primary/15 shadow-md hover:shadow-lg transition-all duration-300 group/card dark:bg-onextap-night-card dark:border-[rgba(200,216,168,0.15)]">
+                <div className="absolute inset-0 bg-gradient-to-br from-onextap-primary/5 to-onextap-cream/30 dark:to-transparent opacity-0 group-hover/card:opacity-100 transition-opacity duration-300" />
                 <div className="relative p-5">
                   <div className="flex items-center gap-3 mb-3">
                     <div className="p-2.5 rounded-xl bg-onextap-primary/15 group-hover/card:bg-onextap-primary/20 transition-colors">
-                      <Clipboard size={18} className="text-onextap-primary-dark" />
+                      <Clipboard size={18} className="text-onextap-primary-dark dark:text-onextap-olive-pale" />
                     </div>
-                    <h3 className="font-bold text-onextap-dark text-base">Quick Autofill</h3>
+                    <h3 className="font-bold text-onextap-dark text-base dark:text-[#E8EFD8]">Quick Autofill</h3>
                   </div>
-                  <p className="text-sm text-onextap-dark/60 mb-4 leading-relaxed">
+                  <p className="text-sm text-onextap-dark/60 mb-4 leading-relaxed dark:text-[#9AB07A]">
                     Fill job application forms using your saved profile.
                   </p>
                   <button 
                     onClick={handleAutofill} 
-                    className="w-full bg-onextap-dark text-white py-3 rounded-xl font-semibold text-sm shadow-sm hover:bg-onextap-dark/90 hover:shadow-md active:scale-[0.98] transition-all duration-300"
+                    className="w-full bg-onextap-dark text-white py-3 rounded-xl font-semibold text-sm shadow-sm hover:bg-onextap-dark/90 hover:shadow-md active:scale-[0.98] transition-all duration-300 dark:bg-onextap-primary dark:hover:bg-onextap-primary-dark"
                   >
                     {status}
                   </button>

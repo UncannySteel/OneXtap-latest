@@ -54,10 +54,11 @@ Profile data (personal details, saved answers, cover letters) and resumes are
 the website. None of it is written to Supabase. The dashboard pushes the
 profile to the extension over `chrome.runtime` messaging (`ONEXTAP_SYNC_DATA`),
 and the extension files it into its own profile store as the active profile.
-The two copies are separate stores kept in step by that message (store 1.0.2
-reads it only before its popup's first open). Deleting the account clears
-this browser's copy, and the extension's too when it is 1.0.4; the delete
-dialog says when it can't (`docs/extension-protocol.md`, "The wipe").
+The two copies are separate stores kept in step by that message; a dashboard
+with no profile of its own (after Log out, say) takes the extension's back
+(1.0.6). Deleting the account clears this browser's copy, and the
+extension's too (`docs/extension-protocol.md`, "The wipe"). Extensions older
+than 1.0.4 are not supported: the website treats one as none.
 
 Local is not the same as private: resume files go to Gemini, and answer
 requests (with profile context) to Groq, per request. The privacy page
@@ -271,8 +272,7 @@ serves the Express app as a serverless function.
   dashboard → extension profile sync through to the popup's autofill, the
   popup's read-only Cover tab (to the dashboard and back to fill), the
   job-page button's handoff (`cover-handoff.spec.js`), and the account
-  deletion's wipe. A `legacy` project runs the website against store 1.0.2
-  when `E2E_LEGACY_EXTENSION_PATH` points at an unpacked copy of it.
+  deletion's wipe.
   `E2E_CHROMIUM_PATH` points the run at another `chrome.exe`.
 - Nothing automated covers the rest of the dashboard and the popup, or the
   real services: check those by hand.
@@ -310,7 +310,6 @@ takes the cron secret).
 |--------|----------|-------------|
 | GET | `/api/me` | Authenticated user profile (also used to pre-flight a token) |
 | GET | `/api/credits` | Current credit balance and premium flag |
-| POST | `/api/credits/deduct` | A no-op kept for old clients: answers the balance, charges nothing |
 | GET | `/api/verify-premium` | Premium status, re-checked against Dodo, with the renewal date and any scheduled cancellation |
 | POST | `/api/answer-vault/generate` | Answer and cover-letter generation (Groq), charged inside the request (`kind`, `allowanceId`; the reply's `charge`); 403 out of credits, 429 past the hourly ceiling (`GENERATE_LIMIT_PER_HOUR`), 503 without migration 007 |
 | POST | `/api/parse-resume` | Resume → structured profile JSON (Gemini) |

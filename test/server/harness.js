@@ -105,6 +105,9 @@ export const HARNESS_ENV = Object.freeze({
   GROQ_TIMEOUT_MS: undefined,
   GROQ_MAX_RETRIES: undefined,
 
+  // Custom forms' Premium pass (server/lib/formsPass.js reads it per call; tests set it)
+  FORMS_PASS_PRIVATE_KEY: undefined,
+
   // Resend (the SDK reads RESEND_BASE_URL itself)
   RESEND_API_KEY: 're_harness_dummy',
   RESEND_BASE_URL: UNREACHABLE_URL,

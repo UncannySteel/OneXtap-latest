@@ -1,5 +1,6 @@
 import { CHROME_WEB_STORE_URL, EXTENSION_ID_FALLBACK } from './config';
 import { log as baseLog } from './logger';
+import { hasSavedProfile } from './profileStore';
 
 const log = baseLog.child('extension');
 
@@ -112,7 +113,7 @@ function deliver(msg, { timeoutMs } = {}) {
  * Send one message to the extension's service worker and resolve its reply.
  * Rejects when the extension cannot be reached.
  *
- * @param {string} action Message kind, e.g. 'SCRAPE_ACTIVE_TAB'.
+ * @param {string} action Message kind, e.g. 'GET_COVER_HANDOFF'.
  * @param {object} [payload] Extra fields merged into the message.
  * @returns {Promise<any>} The service worker's response.
  */
@@ -131,7 +132,7 @@ const ABSENT = Object.freeze({ state: 'absent', version: null, protocol: null, c
  * What a reply to ONEXTAP_HELLO says about the extension. Exported for tests.
  *
  * @param {any} reply The reply, or undefined when there was none.
- * @returns {{ state: 'current'|'legacy'|'absent', version: string|null,
+ * @returns {{ state: 'current'|'absent', version: string|null,
  *   protocol: number|null, capabilities: string[] }}
  */
 export function classifyHello(reply) {
@@ -143,10 +144,6 @@ export function classifyHello(reply) {
       capabilities: Array.isArray(reply.capabilities) ? reply.capabilities.filter((c) => typeof c === 'string') : [],
     };
   }
-  // Store 1.0.2 answers every message it does not know this way.
-  if (reply && reply.success === false && typeof reply.error === 'string' && reply.error.startsWith('Unknown action')) {
-    return { ...ABSENT, state: 'legacy', capabilities: [] };
-  }
   return { ...ABSENT, capabilities: [] };
 }
 
@@ -154,11 +151,9 @@ export function classifyHello(reply) {
  * Which extension, if any, this surface can talk to:
  *
  *   current  answered ONEXTAP_HELLO, with its version and capabilities;
- *   legacy   answered "Unknown action": store 1.0.2. It takes
- *            ONEXTAP_SYNC_DATA, but its popup reads the sync only before its
- *            first open;
  *   absent   no `chrome.runtime` at all, `chrome.runtime.lastError` (not
- *            installed, or not reachable from here), or no reply within
+ *            installed, or not reachable from here), any other reply (an
+ *            extension older than 1.0.4 among them), or no reply within
  *            1.5 s.
  *
  * Asks every time: the extension can be installed or updated while the page
@@ -186,14 +181,18 @@ export const SYNC_TIMEOUT_MS = 10000;
  * save it follows has already happened.
  *
  * `synced` is true only for a `current` extension with `profile-sync` that
- * confirmed it. A success from 1.0.2 is not a sync: it always says success,
- * and its popup stops reading the synced copy once it has opened. The sync is
- * still sent to it, which helps a fresh install.
+ * confirmed it.
+ *
+ * A profile without a first name, email or saved answer is not sent at all:
+ * `{ state: null }`. The extension files a sync over its own copy, so a
+ * dashboard that started blank (after Log out, or with its site data cleared)
+ * would otherwise wipe the extension's profile with its first save.
  *
  * @param {object} profile
- * @returns {Promise<{ state: 'current'|'legacy'|'absent', synced: boolean, version: string|null }>}
+ * @returns {Promise<{ state: 'current'|'absent'|null, synced: boolean, version: string|null }>}
  */
 export async function syncProfileToExtension(profile) {
+  if (!hasSavedProfile(profile)) return { state: null, synced: false, version: null };
   const { info, timedOut } = await handshake(EXTENSION_INFO_TIMEOUT_MS);
   // Only a definite "not here" skips the sync. A handshake that merely timed
   // out may be a service worker still waking from sleep, which can take longer
@@ -209,6 +208,32 @@ export async function syncProfileToExtension(profile) {
     synced: info.state === 'current' && confirmed && info.capabilities.includes('profile-sync'),
     version: info.version,
   };
+}
+
+/**
+ * The extension's copy of the profiles, over ONEXTAP_GET_PROFILES (1.0.6,
+ * `profile-read`): `{ onextap_profiles, user_profile }`, each null when unset.
+ * Null when it can't be asked: no extension, an older build, no reply within
+ * 1.5 s. Never rejects.
+ */
+export async function readExtensionProfiles() {
+  const { info } = await handshake(EXTENSION_INFO_TIMEOUT_MS);
+  if (!info.capabilities.includes('profile-read')) return null;
+  const { reply, error } = await deliver({ type: 'ONEXTAP_GET_PROFILES' }, { timeoutMs: EXTENSION_INFO_TIMEOUT_MS });
+  if (error || reply?.success !== true) return null;
+  return { onextap_profiles: reply.onextap_profiles ?? null, user_profile: reply.user_profile ?? null };
+}
+
+/**
+ * Hands the extension Premium's pass for custom forms, or null to take it back
+ * (1.0.6, `forms-pass`). True only when a current extension confirmed it.
+ * Never rejects.
+ */
+export async function setExtensionFormsPass(pass) {
+  const { info } = await handshake(EXTENSION_INFO_TIMEOUT_MS);
+  if (!info.capabilities.includes('forms-pass')) return false;
+  const { reply, error } = await deliver({ type: 'ONEXTAP_SET_FORMS_PASS', pass: typeof pass === 'string' ? pass : null }, { timeoutMs: SYNC_TIMEOUT_MS });
+  return !error && reply?.success === true;
 }
 
 // Helper to get icon URL

@@ -1,9 +1,6 @@
 /**
  * Completion plan item 31: a resume is parsed through the API on every
- * surface, never through the extension. Store 1.0.2's worker drops the
- * transcription (`text`) from its PARSE_RESUME reply, so every upload routed
- * through it lost it. The worker still answers PARSE_RESUME for websites
- * already deployed (workerCompat.test.js); nothing in src/ or web/ sends it.
+ * surface, never through the extension.
  *
  * src/resumeParse.js is loaded through viteModules.js, with src/auth.js
  * replaced by test/extension/stubs/auth.js so there is a token without a
@@ -11,9 +8,6 @@
  */
 import test, { before, beforeEach, afterEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { canLoadViteModules, registerViteModules, stubModule, TEST_ENV } from './viteModules.js';
 
@@ -142,24 +136,4 @@ test('signed out: no request at all', { skip }, async () => {
   const result = await parseResumeFile(pdf());
   assert.equal(result.error.code, 'not-authenticated');
   assert.deepEqual(fetches, []);
-});
-
-// ---------- Nothing sends PARSE_RESUME any more ----------
-
-const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
-
-function sourceFiles(dir) {
-  return readdirSync(dir).flatMap((name) => {
-    const full = path.join(dir, name);
-    if (statSync(full).isDirectory()) return name === 'tests' || name === 'node_modules' ? [] : sourceFiles(full);
-    return /\.(js|jsx|mjs)$/.test(name) ? [full] : [];
-  });
-}
-
-// Sending it takes the name as a string; comments name it bare.
-test('no code in src/ or web/ sends PARSE_RESUME', () => {
-  const offenders = [...sourceFiles(path.join(repoRoot, 'src')), ...sourceFiles(path.join(repoRoot, 'web'))]
-    .filter((file) => /['"`]PARSE_RESUME/.test(readFileSync(file, 'utf8')))
-    .map((file) => path.relative(repoRoot, file));
-  assert.deepEqual(offenders, []);
 });

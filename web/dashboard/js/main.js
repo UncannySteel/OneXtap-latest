@@ -86,15 +86,17 @@ function renderUser() {
 /** A change to the user (plan, credits…), shown everywhere it appears. */
 function applyChange(change) {
   if (!user || !change) return;
+  const wasPro = user.plan === 'pro';
   Object.assign(user, change);
   if (user.plan === 'pro') user.credits = Infinity;
+  if ((user.plan === 'pro') !== wasPro) services.refreshFormsPass(user.plan === 'pro');
   renderUser();
   subscription?.refresh();
 }
 
 // ---------- Navigation + routing (#/<workspace-id>, empty hash = dashboard) ----------
 
-// Each item is numbered like a landing chapter (00 is the overview). Its label
+// Each item's label
 // carries an italic twin for the home cards' hover roll (aria-hidden, so the
 // name is read once). Only the type's workspaces; the home view lays out one
 // card column per workspace (--cards).
@@ -106,7 +108,6 @@ function renderNav() {
       const href = item === overview ? '#/' : `#/${item.id}`;
       return `<a class="nav-link" href="${href}" data-id="${item.id}" title="${item.label}"
                  style="view-transition-name: nav-${item.id}; --n: ${n}">
-                <span class="nav-num" aria-hidden="true">${String(n).padStart(2, '0')}</span>
                 ${icon(item.icon, 20)}<span class="nav-label"><span class="nav-word">${item.label}</span><span class="nav-word nav-word-alt" aria-hidden="true">${item.label}</span></span>
               </a>`;
     })
@@ -148,7 +149,7 @@ function renderRoute() {
     else link.removeAttribute('aria-current');
   });
 
-  if (ws) renderWorkspace(workspaceEl, ws, shown.indexOf(ws) + 1, context);
+  if (ws) renderWorkspace(workspaceEl, ws, context);
   else clearWorkspace(workspaceEl);
   document.title = ws ? `${ws.label} — Onextap` : 'Dashboard — Onextap';
   dock.refresh();
@@ -217,7 +218,7 @@ const actions = {
   },
 };
 
-/** The delete dialog's line about the extension: 'wipes', 'keeps', 'none', or null for none yet. */
+/** The delete dialog's line about the extension: 'wipes', 'none', or null for none yet. */
 function showExtensionCopy(state) {
   deleteDialog.querySelectorAll('[data-extension-copy]').forEach((el) => {
     el.hidden = el.dataset.extensionCopy !== state;
@@ -429,7 +430,7 @@ function handlePaymentReturn() {
     if (sub?.plan === 'pro') {
       subscription?.clearPaymentPending();
       applyChange(sub);
-      toast('Premium activated! You now have unlimited AI credits.');
+      toast('Premium activated! Your own forms and unlimited AI are on.');
       return;
     }
     if (attempts >= PAYMENT_POLL_ATTEMPTS) {
@@ -535,6 +536,8 @@ async function boot() {
     return;
   }
   services.onSignedOut(() => location.assign('/'));
+  // Before renderRoute(): a workspace makes a blank store if there is none.
+  await services.restoreFromExtension();
 
   applyLegacyView();
   // A job waiting means the Cover Letter workspace, even if ?view= was lost.
@@ -551,6 +554,8 @@ async function boot() {
 
   try {
     user = await services.getCurrentUser(session);
+    // Premium's pass for custom forms, renewed each visit (it lasts 31 days), or taken back on a free plan.
+    services.refreshFormsPass(user.plan === 'pro');
   } catch (error) {
     if (/not authenticated|invalid|expired|jwt|401/i.test(error?.message || '')) {
       await services.sendToSignIn();

@@ -26,11 +26,9 @@ billing only. Layout and import rules: `docs/repo-structure.md`; user paths:
    the app in `server/app.js`, *before* `express.json()`. It needs the raw
    body for signature verification; moving it silently breaks payment
    webhooks in production only.
-5. Always mirror scraper selector fixes across both copies:
-   `scrapeJobPage()` in `extension/background.js` and `scrapePageContext()`
-   in `public/content.js`. They cannot call each other, so each starts with
-   the same `SELECTORS` literal (its `*Academic` keys are `content.js`'s
-   only); `test/rules/` fails when the two drift.
+
+<!-- Rules 5 and 9 guarded the worker's copy of the job-page scraper, removed
+in extension 1.0.6. The other numbers stay: code and tests cite them. -->
 
 ## Never
 
@@ -50,10 +48,9 @@ billing only. Layout and import rules: `docs/repo-structure.md`; user paths:
    profile data is an escalation, and the privacy page
    (`web/src/pages/privacy/privacy.html`, served at `/privacy/`) has to say so
    before it ships.
-9. Never reference anything outside its own body inside `scrapeJobPage()`
-   (`extension/background.js`). It is serialized into the target page by
-   `chrome.scripting.executeScript({ func })`; a closure variable or import
-   throws in the page, not at build time.
+
+<!-- The list restarts here so 10 and 11 keep their numbers. -->
+
 10. Never commit `.env` or `server/.env`, and never echo their contents into
     output. Both are gitignored and hold live keys.
 11. Never call `console.*` directly. Use the logger for the surface you are in
@@ -76,15 +73,14 @@ billing only. Layout and import rules: `docs/repo-structure.md`; user paths:
 - **Test: `npm test`** (Node 21+; 22.15+ for the tests that load `src/`
   through `test/extension/viteModules.js`, which older Node skips): unit
   tests, every route through `test/server/harness.js` (the real app, dummy
-  env, no network), and rules 4, 5, 6, 7, 9 and 10 in `test/rules/`. A new route means
-  updating `test/rules/routes.snapshot.json`.
+  env, no network), and rules 4, 6, 7 and 10 in `test/rules/`. A new route
+  means updating `test/rules/routes.snapshot.json`.
 - **Lint: `npm run lint`** (ESLint 9, correctness only). `no-console` is an
   error outside the loggers, `scripts/` and the e2e probes (rule 11).
 - **E2E** against stubs: `npm run test:e2e` (the website);
   `npm run test:e2e:extension` (the extension loaded: sync, autofill, Cover
-  tab, handoff, wipe; a `legacy` project runs store 1.0.2 if
-  `E2E_LEGACY_EXTENSION_PATH` is set). `E2E_CHROMIUM_PATH` picks the
-  Chromium. Needs port 5173 free.
+  tab, handoff, wipe). `E2E_CHROMIUM_PATH` picks the Chromium.
+  Needs port 5173 free.
 
 Nothing else automated drives the dashboard or the popup, nor real
 services. There, "verified" means you built it and exercised the path in the

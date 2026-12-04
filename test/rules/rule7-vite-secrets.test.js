@@ -22,7 +22,7 @@ const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 // The plan's list plus ADZUNA: every secret server/ reads (ADZUNA_APP_KEY
 // included) has one of these in its name.
-const SECRETISH = /SERVICE_ROLE|SECRET|GROQ|GEMINI|DODO|OPIK|CRON|RESEND|ADZUNA/;
+const SECRETISH = /SERVICE_ROLE|SECRET|GROQ|GEMINI|DODO|OPIK|CRON|RESEND|ADZUNA|PRIVATE/;
 const VITE_NAME = /\bVITE_[A-Z0-9_]+/g;
 const CODE = /\.(js|jsx|mjs|cjs|ts|tsx)$/;
 

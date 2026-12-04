@@ -26,7 +26,7 @@
  */
 
 /** The version build:release ships. Bump it with extension/manifest.json. */
-export const RELEASE_VERSION = '1.0.5';
+export const RELEASE_VERSION = '1.0.6';
 
 export const RELEASE_PERMISSIONS = Object.freeze(['storage', 'activeTab', 'scripting']);
 

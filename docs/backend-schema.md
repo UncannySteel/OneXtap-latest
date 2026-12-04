@@ -323,23 +323,14 @@ Authenticated profile; also the cheapest way to pre-flight a token.
 `{ "credits": 3, "isPremium": false }` — sent with `no-store` /
 `no-cache` / `Expires: 0`, because a cached balance is a wrong balance.
 
-### `POST /api/credits/deduct`
+### No deduct or refund route
 
-| Case | Status | Body |
-|---|---|---|
-| Premium | 200 | `{ success: true, remaining: Infinity, isPremium: true }` |
-| `credits <= 0` | 403 | `{ success: false, remaining: 0, error: "No credits remaining" }` |
-| Success | 200 | `{ success: true, remaining: <n-1> }` |
-| Audit insert failed | 500 | `{ success: false, error: "Could not record credit usage. Your balance was restored; please try again." }` |
-
-Sequence: read → premium check → balance check → write `credits - 1` →
-insert `usage` transaction → **on audit failure, restore the previous balance
-and fail the request.** Balance and audit log never diverge.
-
-### `POST /api/credits/refund`
-
-Mirror image: `+1`, a `refund` transaction, the same rollback-on-audit-failure
-guard. **Implemented but called from nowhere in the client.**
+Credits are spent inside the request that uses them
+(`POST /api/answer-vault/generate`, `POST /api/jobs/explain`, through
+`spend_generation()`, migration 007) and given back by that route if the
+generation fails. `POST /api/credits/refund` was removed on 2026-10-03, and
+`POST /api/credits/deduct`, a no-op kept for clients from before server-side
+charging, in extension 1.0.6.
 
 ### `GET /api/verify-premium`
 
@@ -360,6 +351,8 @@ unreachable the local value is trusted.
   "vaultAnswers": [ { "question": "…", "answer": "…" } ],
   "taskHint": "…", "styleHint": "…",
   "model": "llama-3.3-70b-versatile",
+  "kind": "answer",            // or "cover_letter"; required
+  "allowanceId": "…",          // optional, from the last reply's charge
   "applicationType": "job" }   // optional
 
 // response
@@ -367,7 +360,8 @@ unreachable the local value is trusted.
   "provider": "groq", "finishReason": "stop" }
 ```
 
-- Requires `question` **or** the legacy `userPrompt` / `prompt`; neither → 400.
+- Requires `question` (else 400 `Missing question`) and `kind` (else 400
+  `Unknown kind`), both checked before anything is spent.
 - `model` is validated against an allowlist; anything else silently falls back
   to the configured primary.
 - Only the 3 vault answers with the highest word overlap are sent.

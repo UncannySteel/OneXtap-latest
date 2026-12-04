@@ -201,10 +201,10 @@ of what is applied where. That is the owner's call, not yours. As of
 2026-11-19 the last applied migration is `009`, applied 2026-11-03.
 
 **3.4 What the store has today.** You need this in step 7 to pick a version.
-As of 2026-11-19 the store has **1.0.4, published** — submitted 2026-11-03,
-confirmed published by the owner on 2026-11-19 (the publish date itself was
-never written down). The repository is at **1.0.5**, unreleased, built
-2026-11-15: dropdown autofill. So 1.0.5 is a clean bump over what users have.
+As of 2026-12-04 the store has **1.0.5, published** (the owner confirmed it
+2026-11-20). The repository is at **1.0.6**, built 2026-12-04: the log-out
+wipe fix, dark mode back, custom forms. So 1.0.6 is a clean bump over what
+users have.
 If time has passed since this was written, confirm it with the owner or the
 public listing rather than trusting this line.
 
@@ -236,9 +236,8 @@ npm run test:e2e
 npm run test:e2e:extension
 ```
 
-Baselines: `test:e2e` 229 passed / 10 skipped; `test:e2e:extension` 16/16
-**with** the `legacy` project, which only runs when `E2E_LEGACY_EXTENSION_PATH`
-points at an unpacked copy of store 1.0.2 — without it, expect 13. These run
+Baselines: `test:e2e` 229 passed / 10 skipped; `test:e2e:extension` 13/13
+(the store-1.0.2 `legacy` project was removed with 1.0.2 support). These run
 against stubs: no real service is touched. If Chromium refuses to start from
 its install folder, copy it elsewhere and set `E2E_CHROMIUM_PATH`.
 
@@ -273,6 +272,21 @@ git merge-base --is-ancestor origin/main latest/merge/web-dashboard
 ```
 
 Exit 0, or you are in step 3's fourth case.
+
+**5.2a Custom forms' signing key, once.** Before the first deploy that has
+`GET /api/forms-pass`, production needs its own key pair (never the dev
+one in `server/.env`, never the e2e fixture's). The owner runs, on their own
+machine:
+
+```
+node -e "const k=require('crypto').generateKeyPairSync('ec',{namedCurve:'P-256'});console.log(k.privateKey.export({format:'der',type:'pkcs8'}).toString('base64'));console.log(k.publicKey.export({format:'der',type:'spki'}).toString('base64'))"
+```
+
+The first line is `FORMS_PASS_PRIVATE_KEY`, set in Vercel's environment for
+production and kept in the owner's backup. The second is
+`VITE_FORMS_PASS_PUBLIC_KEY` for 7.2, not a secret. Without the private key
+the route answers 503 and Premium's custom forms stay off; the rest of the
+site is unaffected. A new key pair means a new extension release.
 
 **5.3 Push.**
 
@@ -322,19 +336,19 @@ nothing. It never prints a key.
 
 **7.1 Pick the version.** Three files must agree, and a test enforces it:
 `extension/manifest.json`, `package.json`, and `RELEASE_VERSION` in
-`scripts/releaseManifest.js`. All three say **1.0.5** as of 2026-11-19.
+`scripts/releaseManifest.js`. All three say **1.0.6** as of 2026-12-04.
 
-- The store's published version is **below** 1.0.5 → build 1.0.5 as it is.
-- The store already has 1.0.5 → bump all three to 1.0.6, run `npm test`, commit
+- The store's published version is **below** 1.0.6 → build 1.0.6 as it is.
+- The store already has 1.0.6 → bump all three to 1.0.7, run `npm test`, commit
   to dev and push to `latest` (a manifest bump needs no website deploy), then
   build.
-- A 1.0.5 is sitting **in review** → uploading again replaces the pending
+- A 1.0.6 is sitting **in review** → uploading again replaces the pending
   submission. Ask the owner first.
 
-On 2026-11-19 it is the first case: the store has 1.0.4 published, so build
-1.0.5 as it is, with no bump.
+On 2026-12-04 it is the first case: the store has 1.0.5 published, so build
+1.0.6 as it is, with no bump.
 
-**7.2 Production's four values**, in a new file `.env.production.local` at the
+**7.2 Production's five values**, in a new file `.env.production.local` at the
 repository root. Nothing else goes in it. Git ignores `.env.*.local`, and a
 release build reads it over any `.env`.
 
@@ -344,9 +358,10 @@ release build reads it over any `.env`.
 | `VITE_SUPABASE_ANON_KEY` | production's anon or publishable key — from the owner's backup. **Never** the service-role key |
 | `VITE_DASHBOARD_URL` | `https://www.onextap.com` |
 | `VITE_API_URL` | `https://www.onextap.com` |
+| `VITE_FORMS_PASS_PUBLIC_KEY` | production's public key from 5.2a. Public, but the build refuses a missing key and the e2e fixture's |
 
-Three of the four are written above because they are public addresses. The
-fourth is the owner's to supply — ask for it, paste it into the file, and do
+That makes five. Three are written above because they are public addresses, and the
+public key is the owner's from 5.2a. The anon key is the owner's to supply — ask for it, paste it into the file, and do
 not echo the file afterwards. No `VITE_` name may look like a server secret
 (`SERVICE_ROLE`, `SECRET`, `GROQ`, `GEMINI`, `DODO`, `OPIK`, `CRON`, `RESEND`,
 `ADZUNA`): everything `VITE_*` is inlined into the shipped bundle, and the
@@ -358,7 +373,7 @@ build refuses such a name outright.
 node scripts/build-release.mjs --check-env .
 ```
 
-Four `pass` lines, no values printed. A line saying a publishable key cannot
+Five `pass` lines, no values printed. A line saying a publishable key cannot
 name its project, so confirm it is `itqaozltgsyvjhlcllic`'s, is **not** a
 failure — a publishable key names no project. Confirm by hand with the owner
 that it is production's, from Supabase → Settings → API Keys.
@@ -383,17 +398,17 @@ Steps 1 to 5, each with pass/FAIL lines, ending with the zip path and
 **7.5 Check the zip.**
 
 ```
-tar -xOf release/onextap-1.0.5.zip manifest.json
+tar -xOf release/onextap-1.0.6.zip manifest.json
 ```
 
 ```
-Get-FileHash -Algorithm SHA256 release\onextap-1.0.5.zip
+Get-FileHash -Algorithm SHA256 release\onextap-1.0.6.zip
 ```
 
 The manifest must say the version you meant, must contain no `localhost`, and
 must list exactly `storage`, `activeTab`, `scripting`. The hash
 must equal what step 7.4 printed — a different hash is a different file.
-(macOS/Linux: `shasum -a 256 release/onextap-1.0.5.zip`.)
+(macOS/Linux: `shasum -a 256 release/onextap-1.0.6.zip`.)
 
 Optional: unzip into an **empty** folder, load it in a spare Chrome profile via
 `chrome://extensions` → Developer mode → Load unpacked, open the popup and see
@@ -481,8 +496,8 @@ do not round it up to "done".
 | Hosting | one Vercel project builds the site (`npm run build:dashboard` → `dist-dashboard/`) and the API (`api/index.js`) |
 | Production Supabase | project ref `itqaozltgsyvjhlcllic`; last migration applied `009`, 2026-11-03 |
 | Chrome Web Store item | `fpleipjggoiolomkcnchnlelbjcnoklj` |
-| Repository version | 1.0.5 (manifest, `package.json`, `RELEASE_VERSION`) |
-| Store version | **1.0.4, published** (submitted 2026-11-03; confirmed published by the owner 2026-11-19). 1.0.5 is a clean bump |
+| Repository version | 1.0.6 (manifest, `package.json`, `RELEASE_VERSION`) |
+| Store version | **1.0.5, published** (confirmed by the owner 2026-11-20). 1.0.6 is a clean bump |
 | Smoke | `node scripts/smoke-prod.mjs https://www.onextap.com`, expect 9/9 |
 | Baselines (2026-11-19, `82371dd`) | lint clean; `npm test` 1193 tests / 1191 pass / 0 fail / 2 skipped; e2e 229 + 10 skipped; extension e2e 16/16 with `legacy` |
 

@@ -93,16 +93,6 @@ test('a storage failure is a reply, not a silence', async () => {
     { success: false, error: 'storage is gone' });
 });
 
-test('an install updated from store 1.0.2: its user_profile and its tour flag go too', async () => {
-  // What 1.0.2's popup left in chrome.storage.local (its dark-mode switch lived
-  // in the popup page's own localStorage, which no worker can reach).
-  const store = { user_profile: { firstName: 'Ada', vault: [] }, onextap_tutorial_seen: true };
-  const reply = await dispatch({ type: 'ONEXTAP_WIPE_LOCAL' }, SITE, 'external', contextFor(store));
-  assert.equal(reply.success, true);
-  assert.deepEqual([...reply.removed].sort(), ['onextap_tutorial_seen', 'user_profile']);
-  assert.deepEqual(store, {});
-});
-
 // ---------- Through the worker ----------
 
 // background.js reads import.meta.env, so it loads through the Vite hooks.

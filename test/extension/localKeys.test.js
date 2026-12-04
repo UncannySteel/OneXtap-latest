@@ -73,28 +73,18 @@ test('the list: strings, no repeats, frozen', { skip }, () => {
 test('it holds every key constant defined beside it, and the session', { skip }, () => {
   const constants = Object.entries(keys).filter(([name]) => name !== 'LOCAL_KEYS');
   assert.deepEqual(constants.map(([name]) => name).sort(), [
-    'ANALYTICS_CONSENT_KEY', 'APPLICATION_TYPE_KEY', 'COOKIE_NOTICE_SEEN_KEY',
-    'LEGACY_PROFILE_KEY', 'LEGACY_TUTORIAL_SEEN_KEY', 'PROFILES_STORAGE_KEY', 'RESUMES_STORAGE_KEY',
+    'ANALYTICS_CONSENT_KEY', 'APPLICATION_TYPE_KEY', 'COOKIE_NOTICE_SEEN_KEY', 'FORMS_PASS_KEY',
+    'LEGACY_PROFILE_KEY', 'PROFILES_STORAGE_KEY', 'RESUMES_STORAGE_KEY',
   ]);
   assert.deepEqual([...LOCAL_KEYS].sort(),
     [...constants.map(([, value]) => value), supabaseStorageKey(TEST_ENV.VITE_SUPABASE_URL)].sort());
   // What those constants say today, so a rename is a decision someone sees.
   assert.deepEqual([...LOCAL_KEYS].sort(), [
     'onextap_analytics_consent', 'onextap_application_type', 'onextap_cookie_notice_seen',
-    'onextap_profiles', 'onextap_resumes', 'onextap_tutorial_seen', 'sb-supabase-auth-token', 'user_profile',
+    'onextap_forms_pass', 'onextap_profiles', 'onextap_resumes', 'sb-supabase-auth-token', 'user_profile',
   ]);
   // The resume store still hands its key to the tests that corrupt it.
   assert.equal(resumeStore.RESUMES_STORAGE_KEY, keys.RESUMES_STORAGE_KEY);
-});
-
-test('store 1.0.2\'s tour flag is on the list, though nothing in src/ writes it now', { skip }, () => {
-  // 1.0.2's popup wrote it to chrome.storage.local; a 1.0.2 install that
-  // updates keeps it there until the wipe takes it.
-  assert.equal(keys.LEGACY_TUTORIAL_SEEN_KEY, 'onextap_tutorial_seen');
-  assert.ok(LOCAL_KEYS.includes(keys.LEGACY_TUTORIAL_SEEN_KEY));
-  const users = sourcesUnder(SRC)
-    .filter((url) => relative(url) !== 'localKeys.js' && /\bLEGACY_TUTORIAL_SEEN_KEY\b/.test(readFileSync(url, 'utf8')));
-  assert.deepEqual(users.map(relative), []);
 });
 
 test('the profile store writes only keys on the list: first-run migration and every mutator', { skip }, async () => {
@@ -210,5 +200,7 @@ test('only the storage wrapper and the Supabase session adapter touch chrome.sto
     .filter((url) => /chrome\.storage\.local\.set|localStorage\.setItem/.test(readFileSync(url, 'utf8')))
     .map(relative)
     .sort();
-  assert.deepEqual(direct, ['storage.js', 'supabaseClient.js']);
+  // And the popup's dark-mode choice: a display setting in the popup page's
+  // own localStorage, where 1.0.2 kept it (docs/extension-protocol.md, The wipe).
+  assert.deepEqual(direct, ['components/popup/PopupView.jsx', 'storage.js', 'supabaseClient.js']);
 });

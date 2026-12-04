@@ -113,6 +113,14 @@ export async function saveLegacyUserProfile(legacyProfile) {
 }
 
 /**
+ * Whether a flat `user_profile`-shaped profile holds anything worth keeping:
+ * a first name, an email, a saved answer or a custom form. The popup shows
+ * its welcome screen without one, and the dashboard never syncs one without it.
+ * @param {Record<string, any>|null|undefined} profile
+ */
+export const hasSavedProfile = (profile) => !!(profile && (profile.firstName || profile.email || profile.vault?.length || profile.customForms?.length));
+
+/**
  * The active profile in the flat `user_profile` shape the content script and
  * older UI code expect.
  * @returns {Promise<Record<string, unknown>|null>} null when the active id
@@ -154,13 +162,15 @@ function profileNameExists(profiles, name, excludeId = null) {
 }
 
 /**
- * Create an empty profile and make it active.
+ * Create a profile and make it active: empty, or holding what was carried
+ * over from another (carryOver in profileDefaults.js).
  * Names are trimmed to MAX_PROFILE_NAME_LENGTH before validation.
  * @param {string} name
+ * @param {Record<string, unknown>} [autofillData]
  * @returns {Promise<{ store: { profiles: Record<string, StoredProfile>, activeProfileId: string }, profileId: string }>}
  * @throws {Error} When the name is blank, or duplicates an existing profile.
  */
-export async function createProfile(name) {
+export async function createProfile(name, autofillData = {}) {
   const store = await loadProfileStore();
   const trimmed = String(name || '').trim().slice(0, MAX_PROFILE_NAME_LENGTH);
   if (!trimmed) throw new Error('Profile name is required.');
@@ -172,7 +182,7 @@ export async function createProfile(name) {
   store.profiles[id] = {
     name: trimmed,
     isDefault: false,
-    autofillData: {},
+    autofillData,
     coverLetters: [],
     savedAnswers: [],
   };

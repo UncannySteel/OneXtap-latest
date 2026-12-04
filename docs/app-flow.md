@@ -204,24 +204,24 @@ Dashboard ──► My Profiles ──► edit fields ──► Save
                                                 │
                                     getExtensionInfo(): ONEXTAP_HELLO
                                                 │
-         ┌───────────────────┬──────────────────┴───┬────────────────────┐
-      current              current                legacy (1.0.2)       absent
-      confirmed            not confirmed          sync sent anyway     nothing sent
-         │                    │                      │                    │
- "Saved and synced     "Saved here — the      "Saved — the extension  "Saved on this
-  to the extension"     extension didn't       is out of date:         device"
-                        confirm the sync"      update it" (store link)
+         ┌───────────────────┬──────────┴─────────────┐
+      current              current                  absent (or older
+      confirmed            not confirmed            than 1.0.4)
+         │                    │                     nothing sent
+ "Saved and synced     "Saved here — the            │
+  to the extension"     extension didn't       "Saved on this
+                        confirm the sync"       device"
 ```
 
-`current` and `legacy` both get `ONEXTAP_SYNC_DATA`; only a `current`
-extension with `profile-sync` that confirmed it counts as synced, because
-1.0.2 says success to every sync. A failed sync is reported, never fatal:
-the local save already happened.
+Only a `current` extension with `profile-sync` that confirmed it counts as
+synced. A profile with no first name, email or saved answer is never sent
+(see `docs/extension-protocol.md`, The restore). A failed sync is reported,
+never fatal: the local save already happened.
 
 **Which extension.** The page can reach one only from an origin in its
 `externally_connectable` (`https://www.onextap.com`, `https://onextap.com`,
-and `http://localhost:5173` in dev builds and store 1.0.2; the 1.0.4 release
-manifest drops it), by ID. In production that is always the published
+and `http://localhost:5173` in dev builds; the release manifest drops it),
+by ID. In production that is always the published
 extension's. On localhost an unpacked build is reached only through
 `?extensionId=`, which the popup's "Open Dashboard" adds: a tab opened another way (the confirmation email's link, in the real
 run) messages the store's ID, finds nothing, and says "Saved on this
@@ -233,8 +233,7 @@ the extension" and the popup showed the edit.
 popup reads (`onextap_profiles`): matched by id, then by name, else added
 under the dashboard's id; it becomes the active profile, and the
 `user_profile` mirror is rebuilt from it. The extension's other profiles are
-left alone. Store 1.0.2 writes `user_profile` only, which its popup reads
-until it has made its own store on its first open, and ignores after.
+left alone.
 
 ### 3.2 From a resume
 
@@ -244,7 +243,7 @@ Choose or drop a file (PDF or image, size-capped)
     ├─ type and size checked; hashed (a re-upload of the same bytes is found in the library)
     ├─ getAccessToken()  ──► none → "Not authenticated. Please sign in first."
     │
-    └─ POST /api/parse-resume, always (the website no longer sends PARSE_RESUME)
+    └─ POST /api/parse-resume, always (never through the extension)
          │                      401 → "Session token rejected… sign out and sign in again."
          │
          ├─ PDF with a text layer → text read on the server (unpdf)
@@ -262,9 +261,7 @@ mergeParsedResumeIntoProfile (src/resumeToProfile.js): over the form, never repl
 ```
 
 The pre-flight to `/api/me` is there so an expired token fails in a second
-rather than after a long upload. The upload never goes through the extension,
-so 1.0.2 installed changes nothing (the real run parsed a resume through the
-API in about 16 s with 1.0.2 present).
+rather than after a long upload. The upload never goes through the extension.
 
 ### 3.3 Switching profiles
 
@@ -399,8 +396,8 @@ mirrors its count, and refuses early at a balance of 0. Each step of the
 spend is one conditional statement in the database, so two presses holding
 the last credit cannot both spend it: four concurrent spends against three
 credits in the real run charged three and refused one, and the balance never
-went below 0. A request without `kind` (an old client) is charged a credit
-and granted nothing.
+went below 0. A request without `kind` is refused (400) before anything is
+spent.
 
 An answer's improvements belong to the answer: a saved answer keeps its
 allowance (`aiAllowanceId`), and an unsaved one is kept with its question in
@@ -515,8 +512,8 @@ Cover Letter workspace, once the account is confirmed:
 Personalise (the user's click, §6) ─► Save version ─► popup ▸ Cover ▸ Fill
 ```
 
-**What the page gives.** Both scrapers (`scrapeJobPage()` in the worker and
-`scrapePageContext()` in `content.js`) take the longest description
+**What the page gives.** The scraper (`scrapePageContext()` in
+`content.js`) takes the longest description
 candidate that is not an application control and holds none
 (`SELECTORS.formControls`: a textarea or a file input; a search box or a
 filter doesn't count), and fall back to the page's text only on a page with
@@ -616,7 +613,7 @@ Dodo hosted checkout ──► return to <CLIENT_URL>/dashboard/?payment=success
 Dashboard sees ?payment=success
         ├─ "Payment received! Activating your Premium subscription…"
         └─ GET /api/verify-premium every 8 s, up to 15 times (2 minutes)
-                ├─ Pro → "Premium activated! You now have unlimited AI credits."
+                ├─ Pro → "Premium activated! Your own forms and unlimited AI are on."
                 └─ timeout → "Premium may take a moment to activate — refresh shortly."
 
 ?payment=cancelled → "Payment cancelled."
@@ -684,7 +681,8 @@ The settings menu (`web/dashboard/js/settings.js`, actions in `main.js`):
 - **Manage subscription** — the plan panel (§8).
 - **Log out** — `signOut`, then removes `user_profile` and `onextap_profiles`
   from this browser (resumes and the avatar stay), and goes to `/`. The
-  extension's copy is left alone.
+  extension's copy is left alone, and the next sign-in here takes it back
+  (1.0.6, `docs/extension-protocol.md`, The restore).
 - **Delete account** — type `DELETE`, then `DELETE /api/account`: every
   subscription of the account's own that can still bill is cancelled at Dodo
   first (the deletion stops if Dodo cannot confirm), then the Supabase auth
@@ -701,20 +699,17 @@ The settings menu (`web/dashboard/js/settings.js`, actions in `main.js`):
           │       from chrome.storage.local (the popup is back at Welcome)
           │     → no confirmation within 5 s: an error toast says the account
           │       is deleted but the extension kept its copy
-          ├─ legacy (1.0.2), or current without wipe-local → not asked
-          └─ absent → not asked
+          └─ absent (or older than 1.0.4) → not asked
           │
           ▼
   this browser's localStorage cleared ─► signed out ─► /
   ```
 
   The dialog says which before you confirm: "The Onextap extension in this
-  browser is cleared too" (1.0.4); "…a version that can't be cleared from
-  here: its copy stays until you remove the extension" (1.0.2); with none
-  found, an extension used elsewhere keeps its copy until removed there.
-  Copies in other browsers always stay. In the real run, with 1.0.2 the
-  dialog showed its "can't be cleared" line, with 1.0.4 the popup was back
-  at Welcome afterwards, and every row of both accounts was gone.
+  browser is cleared too"; with none found, an extension used elsewhere
+  keeps its copy until removed there. Copies in other browsers always stay.
+  In the real run, with 1.0.4 the popup was back at Welcome afterwards, and
+  every row of both accounts was gone.
 
 ---
 
@@ -771,7 +766,6 @@ already tested.
 | Reset page | No link, an expired or refused link | "Open the link from your email." / "This link can't be used." and a new link |
 | Explain my fit | No credits / a failure after the charge | 403 refusal / the credit refunded by the server |
 | Profile save | Extension did not confirm | "Saved here — the extension didn't confirm the sync" |
-| Profile save | Store 1.0.2 installed | "Saved — the extension is out of date: update it" |
 | Cover Letter, from the job page | The handoff expired (30 min) or was already read / no extension that can answer / no description on the page | An amber or clay note saying so, and to paste the description (§6.1) |
 | Job-page button | The page could not be read, the extension was updated since the page loaded, or the dashboard did not open | Said in the button's own UI |
 | Delete account | The extension promised a wipe and did not confirm it | The deletion stands; an error toast says the extension kept its copy and that removing it clears it |

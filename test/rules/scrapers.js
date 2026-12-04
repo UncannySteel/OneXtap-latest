@@ -1,7 +1,7 @@
 /**
- * Shared helpers for the scraper rule tests (rules 5 and 9): pull the two
- * scraper functions out of their files with espree, and run them against a
- * stub document in a bare `vm` context.
+ * Shared helpers for the scraper tests: pull content.js's scraper out of its
+ * file with espree, and run it against a stub document in a bare `vm`
+ * context.
  *
  * Not a test file: `npm test`'s glob only picks up *.test.js.
  */
@@ -13,7 +13,6 @@ import * as espree from 'espree';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
-export const BACKGROUND_FILE = 'extension/background.js';
 export const CONTENT_FILE = 'public/content.js';
 
 const PARSE = { ecmaVersion: 'latest', range: true, loc: true };
@@ -49,7 +48,6 @@ export function extractFunction(file, name, sourceType) {
   return { node: found, source: text.slice(found.range[0], found.range[1]), file };
 }
 
-export const scrapeJobPage = () => extractFunction(BACKGROUND_FILE, 'scrapeJobPage', 'module');
 export const scrapePageContext = () => extractFunction(CONTENT_FILE, 'scrapePageContext', 'script');
 
 // ------------------------------------------------------------------

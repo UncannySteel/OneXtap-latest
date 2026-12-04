@@ -7,8 +7,7 @@
  * only Answer Studio's Improve, an explicit `kind: 'answer'` with a draft.
  * A cover letter's draft is the user's template and its task hint asks for the
  * company, the role and the posting's requirements by name, so the rule and a
- * retry would strip exactly what it is for. A client that sends no kind gets
- * exactly the prompt it always had.
+ * retry would strip exactly what it is for.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -95,16 +94,6 @@ test('a cover letter gets no Improve rule and no retry, invented claim or not', 
   assert.ok(!userTurn(calls()[0]).includes(IMPROVE_FACTS_RULE));
   assert.equal(res.body.text, INVENTED, 'returned as written, with its flags for the user to see');
   assert.ok(res.body.fabricationFlags.length > 0);
-});
-
-test('a client that sends no kind gets exactly the old prompt and no retry', async () => {
-  const calls = inventThenClean();
-  const res = await generate(account(), { question: 'Tell us about a project.', draft: DRAFT, corpus: CORPUS });
-
-  assert.equal(res.status, 200);
-  assert.equal(calls().length, 1);
-  assert.ok(!userTurn(calls()[0]).includes(IMPROVE_FACTS_RULE));
-  assert.equal(res.body.text, INVENTED);
 });
 
 test('an Answer Studio first draft (no draft to improve) gets no rule and no retry', async () => {

@@ -47,7 +47,7 @@ const WhatToFillSection = ({ detectedSections, sectionToggles, setSectionToggles
       {expanded && (
         <div className="border-t border-onextap-primary/10 px-3 py-2.5 space-y-2">
           <div className="flex gap-3 text-xs">
-            <button type="button" onClick={() => setAll(true)} className="text-onextap-primary font-medium hover:underline">Select all</button>
+            <button type="button" onClick={() => setAll(true)} className="text-onextap-primary font-medium hover:underline dark:text-onextap-olive-pale">Select all</button>
             <button type="button" onClick={() => setAll(false)} className="text-onextap-dark/50 font-medium hover:underline dark:text-[#9AB07A]">Deselect all</button>
           </div>
           {visibleSections.map((s) => (

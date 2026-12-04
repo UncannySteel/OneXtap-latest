@@ -5,8 +5,7 @@
 // decision, completion plan D10). Every key Onextap writes to
 // chrome.storage.local goes, from the one list in src/localKeys.js; anything
 // else in the extension's storage stays. `removed` names the keys that held
-// something. New in protocol 2; store 1.0.2 answers "Unknown action", and the
-// dashboard tells the user its copy stays.
+// something.
 //
 // The site only: no page of the extension, and no content script, has any
 // business clearing it. Logging out does not send it (signing out leaves the

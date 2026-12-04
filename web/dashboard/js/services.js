@@ -7,14 +7,15 @@
 //   - credits and premium are the server's (creditManager); nothing here
 //     computes or adjusts a balance;
 //   - profile data stays on the device (localStorage here, chrome.storage in
-//     the extension) and reaches the extension only by ONEXTAP_SYNC_DATA.
+//     the extension) and reaches the extension only by ONEXTAP_SYNC_DATA
+//     (and comes back from it only by ONEXTAP_GET_PROFILES).
 
 import { supabase } from '@app/supabaseClient.js';
 import { signOut, onAuthStateChange } from '@app/auth.js';
 import { creditManager } from '@app/creditManager.js';
 import { storage } from '@app/storage.js';
-import { getActiveLegacyProfile } from '@app/profileStore.js';
-import { getExtensionInfo, hasExtensionRuntime, sendToExtension, syncProfileToExtension } from '@app/extensionClient.js';
+import { getActiveLegacyProfile, hasSavedProfile } from '@app/profileStore.js';
+import { getExtensionInfo, hasExtensionRuntime, readExtensionProfiles, sendToExtension, setExtensionFormsPass, syncProfileToExtension } from '@app/extensionClient.js';
 import { log as baseLog } from '@app/logger.js';
 
 const log = baseLog.child('dashboard');
@@ -209,6 +210,7 @@ export async function openSubscriptionPortal() {
 
 // The keys signing out clears, as the backend's dashboard did: the active
 // profile's flat copy and the profile store. (Resumes and the avatar stay.)
+// The extension keeps its copy, and restoreFromExtension() brings it back.
 const SIGN_OUT_KEYS = ['user_profile', 'onextap_profiles'];
 
 /** Signs out, clears this browser's profile copy, and goes to the landing page. */
@@ -225,17 +227,15 @@ export async function logOut() {
 /**
  * What deleting the account does to the extension in this browser, from its
  * answer to ONEXTAP_HELLO (docs/extension-protocol.md, "The wipe"):
- *   'wipes'  a current extension with `wipe-local`: its copy is cleared too;
- *   'keeps'  one that cannot clear it (store 1.0.2, or a current build
- *            without the capability): its copy stays until it is removed;
- *   'none'   no extension answers from this page.
+ *   'wipes'  an extension with `wipe-local` (1.0.4 and later): its copy is
+ *            cleared too;
+ *   'none'   none answers from this page.
  * The delete dialog's copy follows it; deleteAccount() asks again. Never
  * rejects.
  */
 export async function extensionWipeState() {
   const { state, capabilities } = await getExtensionInfo();
-  if (state === 'current' && capabilities.includes('wipe-local')) return 'wipes';
-  return state === 'absent' ? 'none' : 'keeps';
+  return state === 'current' && capabilities.includes('wipe-local') ? 'wipes' : 'none';
 }
 
 /** How long the wipe may take before the deletion goes home without it. */
@@ -319,9 +319,8 @@ export const hasExtension = () => hasExtensionRuntime();
  * over ONEXTAP_SYNC_DATA, after asking which extension is there
  * (getExtensionInfo, docs/extension-protocol.md). Resolves with
  * `{ state, synced }`:
- *   state   'current', 'legacy' (store 1.0.2: sent anyway, but its popup
- *           reads it only before its first open), 'absent' (not sent), or
- *           null when there was no profile to send;
+ *   state   'current', 'absent' (not sent), or null when there was no
+ *           profile worth sending;
  *   synced  true only when a current extension confirmed it.
  * The extension's failures never throw: the local save this follows has
  * already happened.
@@ -331,6 +330,59 @@ export async function syncToExtension(payload) {
   if (!profile) return { state: null, synced: false };
   const { state, synced } = await syncProfileToExtension(profile);
   return { state, synced };
+}
+
+/**
+ * Hands the extension Premium's pass for custom forms (GET /api/forms-pass,
+ * signed by the server), or takes it back on a free plan. The popup fills
+ * forms only with a pass that verifies (src/formsPass.js), so this is
+ * delivery, not the check. A pass that could not be read changes nothing:
+ * a network blip never takes forms away. Never rejects.
+ */
+export async function refreshFormsPass(isPro) {
+  try {
+    let pass = null;
+    if (isPro) {
+      const res = await creditManager.getFormsPass();
+      if (res.error) return;
+      pass = res.pass;
+    }
+    await setExtensionFormsPass(pass);
+  } catch (err) {
+    log.warn('Forms pass:', err);
+  }
+}
+
+/**
+ * Takes the extension's profiles when this browser's dashboard holds none
+ * worth keeping (no profile with a name, email, answer or cover letter):
+ * after Log out, which clears ours and not the extension's, after cleared
+ * site data, or on a first visit from another browser profile. Runs at boot,
+ * before a workspace opens and makes a blank store. Extension 1.0.6 and later
+ * (`profile-read`); with an older one the dashboard starts blank, and
+ * syncProfileToExtension() keeps the blank profile from reaching it.
+ * The extension's copy is the browser's, not the account's: the privacy page
+ * says so. Never rejects.
+ */
+export async function restoreFromExtension() {
+  const worthKeeping = (p) => hasSavedProfile(p) || p?.coverLetters?.length > 0;
+  try {
+    const store = await storage.get('onextap_profiles');
+    const local = store?.profiles && typeof store.profiles === 'object'
+      ? Object.values(store.profiles).map((p) => ({ ...p?.autofillData, vault: p?.savedAnswers, coverLetters: p?.coverLetters }))
+      : [await storage.get('user_profile')];
+    if (local.some(worthKeeping)) return;
+
+    const copy = await readExtensionProfiles();
+    if (!copy?.onextap_profiles && !copy?.user_profile) return;
+    for (const [key, value] of Object.entries(copy)) {
+      if (value) await storage.set(key, value);
+      else await storage.remove(key);
+    }
+    log.info('profiles restored from the extension');
+  } catch (err) {
+    log.warn('Restore from the extension:', err);
+  }
 }
 
 // ---------- First run ----------

@@ -242,7 +242,7 @@ export function mount(body, ctx) {
     h('div.ws-toolbar', null, switcher.el,
       h('p.ws-toolbar-note', null, `Templates belong to the selected profile. Save a version here and the extension can fill it on the application page.`)),
     templatesEl,
-    section({ num: 2, label: 'Tailor', title: 'Aim it at one application', desc: 'Name the company and role and paste the description. Your template is rewritten for it, in your own voice.' },
+    section({ label: 'Tailor', title: 'Aim it at one application', desc: 'Name the company and role and paste the description. Your template is rewritten for it, in your own voice.' },
       h('div.card', null,
         handoffEl,
         h('div.fgrid', null,
@@ -295,7 +295,7 @@ export function mount(body, ctx) {
         body: `Upload one (.txt or .md) or paste it in. It becomes the base every tailored version starts from.`,
       });
 
-    fill(templatesEl, section({ num: 1, label: 'Templates', title: `Your ${documents}`, desc: `The letters you actually send, kept as templates — ${letters.length} of ${MAX_COVER_LETTERS_PER_PROFILE}.` },
+    fill(templatesEl, section({ label: 'Templates', title: `Your ${documents}`, desc: `The letters you actually send, kept as templates — ${letters.length} of ${MAX_COVER_LETTERS_PER_PROFILE}.` },
       list, addForm, addBar));
     refreshPersonalize();
   }
@@ -593,7 +593,7 @@ export function mount(body, ctx) {
     const suggestionIn = textarea({ rows: 14, value: suggestion, 'aria-label': 'Personalised version' });
     suggestionIn.addEventListener('input', () => { suggestion = suggestionIn.value; });
 
-    fill(resultEl, section({ num: 3, label: 'Result', title: 'Your tailored letter', desc: 'Edit either side. Changes to the original are saved to the template.' },
+    fill(resultEl, section({ label: 'Result', title: 'Your tailored letter', desc: 'Edit either side. Changes to the original are saved to the template.' },
       (suggestion || generating) && h('div.compare', null,
         h('div.compare-col', null,
           h('p.label', null, 'Original'),
@@ -615,7 +615,7 @@ export function mount(body, ctx) {
     renderResult();
   }
 
-  fill(templatesEl, section({ num: 1, label: 'Templates', title: `Your ${documents}` }, skeleton(2)));
+  fill(templatesEl, section({ label: 'Templates', title: `Your ${documents}` }, skeleton(2)));
   load();
   loadCredits();
   takeHandoff();

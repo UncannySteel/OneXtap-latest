@@ -6,6 +6,7 @@
 import { applicationKey } from '../../src/coverLetterCredits.js';
 // The server's own reading of a job context, so the stub keys a re-run as it does.
 import { freeFollowUps, jobDescriptionOf } from '../../server/lib/generationSpend.js';
+import { testFormsPass } from './fixtures/forms-pass-key.js';
 
 // A token that parses as a JWT, for a client that reads its claims.
 function fakeJwt(claims) {
@@ -136,6 +137,8 @@ export async function stubFeedback(page, answer = 'ok') {
 /* The API the dashboard boots on and spends credits through, for an account
    with `credits` and no Premium:
      GET  /api/me, /api/credits, /api/verify-premium
+     GET  /api/forms-pass                a signed test pass on Premium, null
+                                         otherwise
      POST /api/answer-vault/generate     a fixed letter, numbered per call,
                                          charged the way the server charges
                                          (server/lib/generationSpend.js): a
@@ -144,18 +147,16 @@ export async function stubFeedback(page, answer = 'ok') {
                                          (kind 'answer') or 1 re-run of the
                                          same job context (kind
                                          'cover_letter'); a call with no kind
-                                         (an old client) is charged and
-                                         granted nothing; out of credits, 403
-                                         and no letter. The answer carries
+                                         is a 400, as on the server; out of
+                                         credits, 403 and no letter. The answer carries
                                          `charge`, as the server's does.
-     POST /api/credits/deduct            a no-op, as on the server: the balance
      DELETE /api/account                 `deleteAccount`: 'ok' (default), the
                                          server's { success: true }; 'fail',
                                          its 500 when Dodo or Supabase could
                                          not confirm, and nothing is deleted
    Resolves with the calls made, in order ({ method, path, body }), and the
-   live balance as `state.credits`. Anything else under /api/ is a 404. */
-export async function stubApi(page, { credits = 3, deleteAccount = 'ok' } = {}) {
+   live balance as `state.credits`. `premium`: true answers as a Premium account. Anything else under /api/ is a 404. */
+export async function stubApi(page, { credits = 3, premium = false, deleteAccount = 'ok' } = {}) {
   const calls = [];
   const state = { credits };
   // Granted follow-ups, by id: { kind, subject, left }.
@@ -173,7 +174,7 @@ export async function stubApi(page, { credits = 3, deleteAccount = 'ok' } = {}) 
     state.credits -= 1;
     const free = freeFollowUps(kind);
     const id = `00000000-0000-4000-8000-${String(++allowanceSeq).padStart(12, '0')}`;
-    allowances.set(id, { kind: kind || 'answer', subject, left: free });
+    allowances.set(id, { kind, subject, left: free });
     return { charged: true, premium: false, allowanceId: free > 0 ? id : null, followUpsLeft: free, credits: state.credits };
   };
   const account = () => ({
@@ -181,7 +182,7 @@ export async function stubApi(page, { credits = 3, deleteAccount = 'ok' } = {}) 
     email: 'reader@example.com',
     displayName: 'Ada Tester',
     credits: state.credits,
-    isPremium: false,
+    isPremium: premium,
     // Old enough that the first-run tour stays away.
     createdAt: '2026-01-01T00:00:00.000Z'
   });
@@ -195,12 +196,13 @@ export async function stubApi(page, { credits = 3, deleteAccount = 'ok' } = {}) 
     calls.push({ method: request.method(), path, body });
 
     if (path === '/api/me') return route.fulfill({ headers, json: account() });
-    if (path === '/api/credits') return route.fulfill({ headers, json: { credits: state.credits, isPremium: false } });
-    if (path === '/api/verify-premium') return route.fulfill({ headers, json: { isPremium: false } });
-    if (path === '/api/credits/deduct') {
-      return route.fulfill({ headers, json: { success: true, remaining: state.credits, isPremium: false, charged: false } });
-    }
+    if (path === '/api/credits') return route.fulfill({ headers, json: { credits: state.credits, isPremium: premium } });
+    if (path === '/api/verify-premium') return route.fulfill({ headers, json: { isPremium: premium } });
+    if (path === '/api/forms-pass') return route.fulfill({ headers, json: { pass: premium ? testFormsPass() : null } });
     if (path === '/api/answer-vault/generate') {
+      if (!['answer', 'cover_letter'].includes(body?.kind)) {
+        return route.fulfill({ status: 400, headers, json: { error: 'Unknown kind: use answer or cover_letter' } });
+      }
       const charge = chargeFor(body);
       if (!charge) return route.fulfill({ status: 403, headers, json: { error: 'No credits remaining' } });
       generated += 1;

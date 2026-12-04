@@ -51,8 +51,8 @@ export const legacyViews = {
 
 // Plans, as the landing page prices them (web/src/features/pricing, where they
 // are "Free" and "Premium"). `id` is what services.js reports as user.plan.
-// Only what the product actually does: the plans differ in the AI's credit
-// limit and nothing else.
+// Only what the product actually does: the plans differ in custom forms (My
+// Profiles, Premium only) and the AI's credit limit, nothing else.
 export const plans = [
   {
     id: 'standard',
@@ -66,6 +66,6 @@ export const plans = [
     name: 'Pro',
     price: '$5',
     period: 'per month',
-    features: ['Unlimited AI answers and cover letters', 'Unlimited fit explanations on job matches', 'Cancel anytime, it runs to the end of your month'],
+    features: ['Custom forms: any site’s own questions, filled every time', 'Unlimited AI answers and cover letters, tailored to each job', 'Unlimited fit explanations on job matches', 'No credits to count or run out of', 'Cancel anytime, it runs to the end of your month'],
   },
 ];

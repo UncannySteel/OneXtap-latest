@@ -1,7 +1,7 @@
 /* The workspaces' substance, on the oat sheet (dashboard.css lays out the
    sheet and its chapter head). Everything reads tokens.css: the landing
    page's palette, faces and curves. The rules of the house:
-     - sections are chapters: a numbered label beside the content, over a
+     - sections are chapters: a label beside the content, over a
        hairline, as .ws-head is;
      - fields are the landing's windows' fields: a mono key over white;
      - ink pills that turn citrine are the only loud controls;
@@ -68,6 +68,7 @@
   gap: 12px 24px;
   margin-top: calc(-1 * clamp(8px, 2vh, 20px));
 }
+.ws-toolbar-form { display: flex; align-items: center; gap: 8px; }
 .ws-toolbar-note { max-width: 48ch; padding-bottom: 10px; color: var(--ash-deep); font-size: 13px; line-height: 1.5; }
 @media (min-width: 900px) { .ws-toolbar { padding-left: 190px; } }
 
@@ -411,8 +412,10 @@ button.chip:hover { border-color: var(--ink); }
   border-radius: var(--radius);
   background: color-mix(in srgb, #fff 45%, var(--bone));
 }
-.row-card-head { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px -2px 0; }
-.row-card-num { color: var(--citrine-deep); font-family: var(--mono); font-size: 11px; }
+.row-card-head { display: flex; align-items: center; justify-content: flex-end; margin: -4px -6px -2px 0; }
+.forms-locked { display: grid; justify-items: start; gap: 12px; }
+.forms-locked p { margin: 0; max-width: 60ch; }
+.row-card .form-questions { margin-top: 4px; }
 .row-inline { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .row-inline > .f-in { flex: 1; }
 .row-inline > .w-narrow { flex: 0 0 min(34%, 220px); }

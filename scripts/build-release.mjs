@@ -9,7 +9,8 @@
  *      shell; dotenv underneath), checked against production: the API and
  *      the site on https://www.onextap.com, Supabase on 1.0.2's project, an
  *      anon key that is not a service-role key, and no VITE_* name that looks
- *      like a server secret (CLAUDE.md rule 7). Pass/fail per variable: no
+ *      like a server secret (CLAUDE.md rule 7), and a P-256 public key for
+ *      custom forms' Premium pass that is not the e2e fixture's. Pass/fail per variable: no
  *      value is ever printed. A key that cannot name its project (a
  *      publishable key) passes with a line saying to confirm it by hand.
  *      Today's dev .env refuses here.
@@ -45,7 +46,7 @@
  * The exports are for test/release/.
  */
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +64,7 @@ const SUPABASE_ORIGIN = `https://${SUPABASE_REF}.supabase.co`;
 // ---------- step 1: the environment ----------
 
 /** Rule 7's list (test/rules/rule7-vite-secrets.test.js): server secret names. */
-const SECRETISH = /SERVICE_ROLE|SECRET|GROQ|GEMINI|DODO|OPIK|CRON|RESEND|ADZUNA/;
+const SECRETISH = /SERVICE_ROLE|SECRET|GROQ|GEMINI|DODO|OPIK|CRON|RESEND|ADZUNA|PRIVATE/;
 
 /**
  * The VITE_* values a production build of `dir` inlines.
@@ -95,6 +96,21 @@ function isOrigin(value, origin) {
     return false;
   }
   return url.origin === origin && url.pathname === '/' && !url.search && !url.hash && !url.username && !url.password;
+}
+
+/** The e2e fixture's public key; its private half is committed in web/tests, so a release must refuse it. */
+const E2E_FORMS_PASS_PUBLIC_KEY =
+  'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE/sn34AUqL7WK2WVvoxqlVTbyOimpWK+UWUwYcE0qoVAwPMu0ipkXzWJeH6o+nwhikHd1I0Q1Xjho//aSSYPCmw==';
+
+/** A base64 SPKI P-256 public key, and not the e2e fixture's. */
+function isProductionFormsPassKey(value) {
+  if (!value || value === E2E_FORMS_PASS_PUBLIC_KEY) return false;
+  try {
+    const key = createPublicKey({ key: Buffer.from(value, 'base64'), format: 'der', type: 'spki' });
+    return key.asymmetricKeyDetails?.namedCurve === 'prime256v1';
+  } catch {
+    return false;
+  }
 }
 
 const ANON_KEY_RULE = `${SUPABASE_REF}'s anon or publishable key, never a service-role or secret key`;
@@ -151,6 +167,12 @@ export function checkReleaseEnv(env) {
     },
   ].map((result) => ({ ...result, confirm: false }));
   results.push(anonKeyResult(get('VITE_SUPABASE_ANON_KEY')));
+  results.push({
+    name: 'VITE_FORMS_PASS_PUBLIC_KEY',
+    ok: isProductionFormsPassKey(get('VITE_FORMS_PASS_PUBLIC_KEY')),
+    confirm: false,
+    rule: 'the production public key for custom forms’ Premium pass (its private half is FORMS_PASS_PRIVATE_KEY on the server); never the e2e fixture key',
+  });
   const secretish = Object.keys(env ?? {})
     .filter((name) => name.startsWith('VITE_') && SECRETISH.test(name))
     .sort();
@@ -203,6 +225,8 @@ const KEY_SHAPES = [
   // Dodo's webhook key: Standard Webhooks secrets are whsec_ + base64.
   { rule: 'webhook-secret', re: /whsec_[A-Za-z0-9+/=]{16,}/g },
   { rule: 'supabase-secret-key', re: /sb_secret_[A-Za-z0-9_-]{10,}/g },
+  // The fixed PKCS8 prefix of every P-256 private key: FORMS_PASS_PRIVATE_KEY must never ship.
+  { rule: 'ec-private-key', re: /MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg/g },
 ];
 
 /** GROQ_API_KEY, DODO_PAYMENTS_API_KEY and the like; bare words are not names. */
