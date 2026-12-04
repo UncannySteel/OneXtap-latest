@@ -215,9 +215,10 @@ export async function parseResumeFile(file) {
 
   // ═══ ONE TRANSPORT ═══
   //
-  // Straight to the API, on every surface: the website, with or without the
-  // extension, and the popup (an extension page with host permissions for the
-  // API, which needs no CORS). Never through the extension's worker.
+  // Straight to the API from the website, with or without the extension.
+  // The popup has no resume upload, and since 1.0.6 the extension makes no
+  // request of its own and has no host permissions. Never through the
+  // extension's worker.
   log.info('sending resume parse request to the api');
   const reply = await parseResumeViaApi({ fileData: base64, fileName, fileType: mimeType, token });
 

@@ -73,7 +73,8 @@ test('the pinned lists are the repo manifest minus localhost', () => {
     manifest.externally_connectable.matches.filter((p) => !isLocalPattern(p)),
   );
   assert.deepEqual([...RELEASE_PERMISSIONS], ['storage', 'activeTab', 'scripting']);
-  assert.deepEqual([...RELEASE_HOST_PERMISSIONS], ['https://www.onextap.com/*', 'https://onextap.com/*']);
+  // None since 1.0.6: the extension makes no network request.
+  assert.deepEqual([...RELEASE_HOST_PERMISSIONS], []);
 });
 
 test('the repo manifest says the release version', () => {
@@ -90,7 +91,9 @@ test('releaseManifest drops exactly the localhost entries and nothing else', () 
 
   assert.equal(JSON.stringify(manifest), before, 'the input is not mutated');
   assert.doesNotMatch(JSON.stringify(release), LOCAL);
-  assert.deepEqual(release.host_permissions, manifest.host_permissions.filter((p) => !isLocalPattern(p)));
+  // Every dev host is localhost, so the store build has no host_permissions key.
+  assert.deepEqual(manifest.host_permissions.filter((p) => !isLocalPattern(p)), []);
+  assert.equal(release.host_permissions, undefined);
   assert.deepEqual(
     release.externally_connectable.matches,
     manifest.externally_connectable.matches.filter((p) => !isLocalPattern(p)),
@@ -145,11 +148,15 @@ test('the release check refuses a permission added, dropped or optional', () => 
 
 test('the release check refuses widened host permissions or externally_connectable', () => {
   const release = releaseManifest(repoManifest());
-  const widenedHosts = { ...release, host_permissions: [...release.host_permissions, 'https://*/*'] };
+  const widenedHosts = { ...release, host_permissions: ['https://*/*'] };
   assert.match(checkReleaseManifest(widenedHosts).join('\n'), /host_permissions.*https:\/\/\*\/\*/);
 
-  const narrowedHosts = { ...release, host_permissions: release.host_permissions.slice(1) };
-  assert.match(checkReleaseManifest(narrowedHosts).join('\n'), /host_permissions.*missing/);
+  // 1.0.5's hosts, put back, are a widening now.
+  const oldHosts = { ...release, host_permissions: ['https://www.onextap.com/*', 'https://onextap.com/*'] };
+  assert.match(checkReleaseManifest(oldHosts).join('\n'), /host_permissions.*onextap\.com/);
+
+  // No key and an empty list are the same release.
+  assert.deepEqual(checkReleaseManifest({ ...release, host_permissions: [] }), []);
 
   const widenedSites = {
     ...release,

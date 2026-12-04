@@ -8,10 +8,6 @@
     "activeTab",
     "scripting"
   ],
-  "host_permissions": [
-    "https://www.onextap.com/*",
-    "https://onextap.com/*"
-  ],
   "externally_connectable": {
     "matches": [
       "https://www.onextap.com/*",

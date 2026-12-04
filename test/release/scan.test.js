@@ -97,7 +97,7 @@ test('a planted localhost fails the directory scan: bundle, nested file, content
 
   const dir = cleanCopy();
   const manifest = JSON.parse(readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
-  manifest.host_permissions.push('http://localhost:3001/*');
+  manifest.host_permissions = ['http://localhost:3001/*'];
   writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2));
   assert.deepEqual(rules(scanDir(dir).findings), ['localhost']);
 });

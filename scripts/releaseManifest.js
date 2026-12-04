@@ -3,11 +3,13 @@
  *
  * extension/manifest.json is the dev manifest: it lists the website dev
  * server (http://localhost:5173) in host_permissions and
- * externally_connectable, and the local API (http://localhost:3001) in
- * host_permissions. A release build (`ONEXTAP_RELEASE=1`, which
- * `npm run build:release` sets) drops those entries and writes to
- * dist-release/, so the zip uploaded to the store never lists them. Dev
- * builds get the manifest exactly as it is, into dist/.
+ * externally_connectable, and http://localhost:3001 in host_permissions.
+ * The two host entries are there for the extension e2e suites, whose stub
+ * job pages on those origins the popup scripts without a real click on the
+ * icon. A release build (`ONEXTAP_RELEASE=1`, which `npm run build:release`
+ * sets) drops every localhost entry, and a host_permissions list left empty,
+ * and writes to dist-release/, so the zip uploaded to the store never lists
+ * them. Dev builds get the manifest exactly as it is, into dist/.
  *
  * The worker's site allowlist is the manifest's externally_connectable, read
  * at run time (extension/messages/senders.js), so dropping the entry here
@@ -19,8 +21,13 @@
  * store build. These are store 1.0.2's lists minus localhost (plan §2), and,
  * since 1.0.5, minus two entries nothing used: `identity` (the popup has not
  * signed in since 1.0.4; sign-in is on the website) and
- * `https://*.supabase.co/*` (no extension code requests it). Narrowing shows
- * users no warning; widening them is a permission change: CLAUDE.md, Escalate.
+ * `https://*.supabase.co/*` (no extension code requests it), and since 1.0.6
+ * minus the onextap.com host permissions: they covered the worker's calls to
+ * Onextap's API, which went with 1.0.2 support, and 1.0.6 makes no network
+ * request. The website still reaches the extension through
+ * externally_connectable, which needs no host permission. So the store
+ * build has no host_permissions at all. Narrowing shows users no warning;
+ * widening them is a permission change: CLAUDE.md, Escalate.
  *
  * Pure, no I/O: vite.config.js and the unit tests import it.
  */
@@ -30,10 +37,8 @@ export const RELEASE_VERSION = '1.0.6';
 
 export const RELEASE_PERMISSIONS = Object.freeze(['storage', 'activeTab', 'scripting']);
 
-export const RELEASE_HOST_PERMISSIONS = Object.freeze([
-  'https://www.onextap.com/*',
-  'https://onextap.com/*',
-]);
+/** None since 1.0.6: the extension makes no network request (see above). */
+export const RELEASE_HOST_PERMISSIONS = Object.freeze([]);
 
 export const RELEASE_EXTERNALLY_CONNECTABLE = Object.freeze([
   'https://www.onextap.com/*',
@@ -62,13 +67,15 @@ const withoutLocal = (list) => list.filter((pattern) => !isLocalPattern(pattern)
 
 /**
  * The manifest a release build ships: the same, minus every localhost entry
- * in host_permissions and externally_connectable.matches. Never mutates its
+ * in host_permissions and externally_connectable.matches, and minus
+ * host_permissions altogether when nothing else is in it. Never mutates its
  * input (vite.config.js passes the imported JSON).
  */
 export function releaseManifest(manifest) {
   const release = structuredClone(manifest);
   if (Array.isArray(release.host_permissions)) {
     release.host_permissions = withoutLocal(release.host_permissions);
+    if (release.host_permissions.length === 0) delete release.host_permissions;
   }
   if (Array.isArray(release.externally_connectable?.matches)) {
     release.externally_connectable.matches = withoutLocal(release.externally_connectable.matches);
@@ -134,7 +141,11 @@ export function checkReleaseManifest(manifest, { version = RELEASE_VERSION } = {
   for (const key of ['optional_permissions', 'optional_host_permissions']) {
     if (manifest?.[key] !== undefined) problems.push(`${key} is set; the release has none`);
   }
-  problems.push(...compareList('host_permissions', manifest?.host_permissions, RELEASE_HOST_PERMISSIONS));
+  // An absent key is the release's own shape: it has no host permissions.
+  const hosts = manifest?.host_permissions === undefined && RELEASE_HOST_PERMISSIONS.length === 0
+    ? []
+    : manifest?.host_permissions;
+  problems.push(...compareList('host_permissions', hosts, RELEASE_HOST_PERMISSIONS));
   problems.push(
     ...compareList('externally_connectable.matches', manifest?.externally_connectable?.matches, RELEASE_EXTERNALLY_CONNECTABLE),
   );

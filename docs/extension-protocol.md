@@ -180,10 +180,11 @@ store build agree on the ID.
 
 ## Resume parsing (item 31)
 
-`src/resumeParse.js` sends every resume straight to `POST /api/parse-resume`,
-on every surface: the website with or without the extension, and the popup
-(an extension page with host permissions for the API), never through the
-extension's worker.
+`src/resumeParse.js` sends every resume straight to `POST /api/parse-resume`
+from the website, with or without the extension, never through the
+extension's worker. The popup has no resume upload. Since 1.0.6 the extension
+makes no network request of its own, and the store build has no
+`host_permissions`.
 
 ## Popup → content script
 

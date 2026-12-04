@@ -243,7 +243,7 @@ most text, falling back to `document.body`; whitespace collapsed, capped at
 | `storage` | Local profile + Supabase session |
 | `activeTab` | Access to the tab the user invoked the action on |
 | `scripting` | On-demand injection of `content.js` |
-| `host_permissions` | onextap.com, and (dev builds only) the two localhost ports — API calls, not page access. 1.0.5 dropped the Supabase host: the extension never requested it |
+| `host_permissions` | None in the store build since 1.0.6: the extension makes no network request (the website reaches it through `externally_connectable`). Dev builds list `localhost:5173` and `localhost:3001` so the extension e2e suites can script their stub pages without a click on the icon. 1.0.5 dropped the Supabase host, 1.0.6 onextap.com's |
 | `externally_connectable` | Lets the deployed dashboard message the extension directly |
 
 Widening any of these is an escalation, not a routine change.

@@ -438,12 +438,12 @@ Hand over:
 - The zip and its SHA-256, and the sentence "check the hash again just before
   uploading".
 - **The item:** `fpleipjggoiolomkcnchnlelbjcnoklj` → Package → upload the zip.
-- **Permissions:** `storage`, `activeTab`, `scripting`; hosts
-  `https://www.onextap.com/*`, `https://onextap.com/*`;
-  `externally_connectable` for the two onextap.com addresses. 1.0.5 dropped
-  `identity` and `https://*.supabase.co/*` from 1.0.4's list (nothing used
-  them). Dropping a permission never shows users a warning; the Privacy
-  practices tab stops asking for the identity justification.
+- **Permissions:** `storage`, `activeTab`, `scripting`; no host
+  permissions; `externally_connectable` for the two onextap.com addresses.
+  1.0.5 dropped `identity` and `https://*.supabase.co/*` from 1.0.4's list,
+  and 1.0.6 dropped the two onextap.com hosts (nothing used them: 1.0.6
+  makes no network request). Dropping a permission never shows users a
+  warning; the Privacy practices tab stops asking for those justifications.
 - **Privacy policy URL:** `https://www.onextap.com/privacy/` (the old
   `/privacy-policy` redirects there).
 - **"What's new"** — draft for 1.0.5, for the owner to edit:
