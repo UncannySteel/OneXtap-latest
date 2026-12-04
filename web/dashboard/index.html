@@ -28,42 +28,52 @@
         <span class="brand-name">Onextap</span>
       </a>
 
-      <div class="settings" id="settings">
-        <button class="icon-btn settings-trigger" id="settings-trigger" type="button" data-icon="settings"
-                aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu"></button>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="hints" type="button" data-icon="bulb" aria-label="Replay the tour" data-tip="Tips"></button>
+        <button class="icon-btn" id="feedback-trigger" type="button" data-icon="message" aria-label="Feedback" data-tip="Feedback"
+                popovertarget="feedback-pop"></button>
 
-        <div class="menu" id="settings-menu" role="menu" aria-label="Settings">
-          <div class="menu-header">
-            <span class="label menu-caption">Signed in as</span>
-            <span class="menu-email" data-bind="email"></span>
+        <!-- An issue or an idea: the Contact page's feedback window, opened on that subject (?kind=). -->
+        <div class="feedback-pop" id="feedback-pop" popover role="dialog" aria-labelledby="feedback-q">
+          <p class="feedback-q" id="feedback-q">What would you like to share?</p>
+          <div class="feedback-kinds">
+            <a href="/dashboard/contact/?kind=bug" data-kind="bug" data-icon="alert"><strong>Issue</strong><span>something’s broken</span></a>
+            <a href="/dashboard/contact/?kind=idea" data-kind="idea" data-icon="bulb"><strong>Idea</strong><span>to improve Onextap</span></a>
           </div>
-          <div class="menu-stat" data-icon="coins">
-            <span>Available credits</span>
-            <span class="credits-pill" data-bind="credits"></span>
-          </div>
-          <div class="menu-sep" role="separator"></div>
-          <button type="button" role="menuitem" data-action="change-avatar" data-icon="image">Change avatar</button>
-          <button type="button" role="menuitem" data-action="manage-subscription" data-icon="card">Manage subscription</button>
-          <div class="menu-sep" role="separator"></div>
-          <button type="button" role="menuitem" data-action="log-out" data-icon="logout">Log out</button>
-          <button type="button" role="menuitem" data-action="delete-account" data-icon="trash" class="is-danger">Delete account</button>
         </div>
+        <button class="icon-btn" id="log-out" type="button" data-icon="logout" aria-label="Log out" data-tip="Log out"></button>
       </div>
     </header>
 
     <main class="stage">
       <!-- On the home view this is the centred hero; inside a workspace it becomes the dock. -->
       <aside class="dock" id="dock" aria-label="Profile and navigation">
-        <div class="dock-body">
-          <div class="dock-bar" id="dock-bar" title="Drag to move · double-click to re-dock">
-            <span class="dock-grip" data-icon="grip" aria-hidden="true"></span>
-            <div class="dock-controls" role="group" aria-label="Panel position">
-              <button type="button" class="icon-btn icon-btn-sm" data-dock-to="left" data-icon="dockLeft" aria-label="Dock left" title="Dock left"></button>
-              <button type="button" class="icon-btn icon-btn-sm" data-dock-to="float" data-icon="float" aria-label="Undock" title="Undock"></button>
-              <button type="button" class="icon-btn icon-btn-sm" data-dock-to="right" data-icon="dockRight" aria-label="Dock right" title="Dock right"></button>
+        <!-- Outside .dock-body, which scrolls: its menus would be cut off there. -->
+        <div class="dock-bar" id="dock-bar">
+          <span class="dock-grip" data-icon="grip" aria-hidden="true" title="Drag to move · double-click to re-dock"></span>
+          <div class="settings" id="settings">
+            <button class="icon-btn settings-trigger" id="settings-trigger" type="button" data-icon="settings" data-tip="Settings"
+                    aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settings-menu"></button>
+
+            <div class="menu" id="settings-menu" role="menu" aria-label="Settings">
+              <div class="menu-header">
+                <span class="label menu-caption">Signed in as</span>
+                <span class="menu-email" data-bind="email"></span>
+              </div>
+              <div class="menu-stat" data-icon="coins">
+                <span>Available credits</span>
+                <span class="credits-pill" data-bind="credits"></span>
+              </div>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" role="menuitem" data-action="change-avatar" data-icon="image">Change avatar</button>
+              <button type="button" role="menuitem" data-action="manage-subscription" data-icon="card">Manage subscription</button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" role="menuitem" data-action="delete-account" data-icon="trash" class="is-danger">Delete account</button>
             </div>
           </div>
+        </div>
 
+        <div class="dock-body">
           <div class="profile">
             <div class="avatar" id="avatar"></div>
             <div class="profile-text">
@@ -77,17 +87,28 @@
           <nav class="nav" id="nav" aria-label="Workspaces"></nav>
         </div>
 
+        <!-- The sidebar's own settings (js/dock.js reads data-dock-to and data-rail-to). -->
+        <div class="dock-foot">
+          <div class="settings" id="dock-menu">
+            <button class="icon-btn icon-btn-sm" id="dock-menu-trigger" type="button" data-icon="dockLeft" data-tip="Sidebar"
+                    aria-label="Sidebar" aria-haspopup="menu" aria-expanded="false" aria-controls="dock-menu-list"></button>
+            <div class="menu menu-sm" id="dock-menu-list" role="menu" aria-label="Sidebar">
+              <button type="button" role="menuitemradio" data-action="dock" data-dock-to="left" data-icon="dockLeft">Dock left</button>
+              <button type="button" role="menuitemradio" data-action="dock" data-dock-to="right" data-icon="dockRight">Dock right</button>
+              <button type="button" role="menuitemradio" data-action="dock" data-dock-to="float" data-icon="float">Undock</button>
+              <div class="menu-sep" role="separator"></div>
+              <button type="button" role="menuitemcheckbox" data-action="dock" data-rail-to="collapsed" data-icon="collapse">Collapse</button>
+              <button type="button" role="menuitemcheckbox" data-action="dock" data-rail-to="hover" data-icon="pointer">Expand on hover</button>
+            </div>
+          </div>
+        </div>
+
         <div class="dock-resize" id="dock-resize" role="separator" aria-orientation="vertical"
              aria-label="Resize panel" title="Drag to resize · double-click to reset" tabindex="0"></div>
       </aside>
 
       <section class="workspace" id="workspace" tabindex="-1"></section>
     </main>
-
-    <footer class="footer">
-      <a href="/dashboard/contact/">Contact us</a>
-      <a href="/dashboard/privacy/">Privacy policy</a>
-    </footer>
   </div>
 
   <div class="snap-hint" data-side="left" aria-hidden="true"></div>

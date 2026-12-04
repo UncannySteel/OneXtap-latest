@@ -37,13 +37,34 @@ export function tourSteps(shown) {
       title: 'Your account',
       text: 'Your credits, your plan and your account settings live here. Premium adds custom forms and takes the limits off the AI.',
     },
+    {
+      target: '#dock-menu-trigger',
+      title: 'Your sidebar',
+      text: 'Dock it left or right, float it anywhere, collapse it to icons, or have it open when you point at it.',
+    },
+    {
+      target: '#feedback-trigger',
+      title: 'Tell us',
+      text: 'Something broken, or an idea: it goes straight to the people building Onextap.',
+    },
+    {
+      target: '#log-out',
+      title: 'Log out',
+      text: 'Signs you out. Your profiles are cleared from this site in this browser; the extension keeps its own copy.',
+    },
+    {
+      target: '#hints',
+      title: 'Tips, any time',
+      text: 'This replays the tour, from wherever you are.',
+    },
   ].filter(Boolean);
 }
 
 const GAP = 12;
 
 export function startTour({ onDone, workspaces = [] } = {}) {
-  const STEPS = tourSteps(workspaces);
+  // Only what's on screen: the sidebar's menu is a workspace's, and not on a phone.
+  const STEPS = tourSteps(workspaces).filter((s) => document.querySelector(s.target)?.getClientRects().length);
   let step = 0;
   let finished = false;
   const ring = h('div.tour-ring', { 'aria-hidden': 'true' });

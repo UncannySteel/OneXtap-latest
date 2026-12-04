@@ -33,12 +33,78 @@ test.describe('the dashboard: application types', () => {
     await page.goto('/dashboard/');
     await expect(page.locator('#settings-menu [data-bind="email"]')).toHaveText('reader@example.com');
 
+    // Log out is the top bar's own button; the settings menu keeps the rest.
+    await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
     await (isMobile ? page.tap('#settings-trigger') : page.click('#settings-trigger'));
-    await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Manage subscription' })).toBeVisible();
     // Not hidden: not in the page at all.
-    await expect(page.locator('#type-picker, [role="menuitemradio"]')).toHaveCount(0);
-    expect(await page.locator('#nav .nav-link').evaluateAll((links) => links.map((a) => a.title)))
-      .toEqual(['Overview', 'Job Matches', 'My Profiles', 'Answer Studio', 'Cover Letter']);
+    await expect(page.locator('#type-picker, #settings-menu [role="menuitemradio"]')).toHaveCount(0);
+    expect(await page.locator('#nav .nav-link').evaluateAll((links) => links.map((a) => a.getAttribute('aria-label'))))
+      .toEqual(['Job Matches', 'My Profiles', 'Answer Studio', 'Cover Letter']);
+  });
+});
+
+// The sidebar's menu, bottom right of the dock in a workspace (not on a phone,
+// where the dock is always a rail).
+test.describe('the dashboard: the sidebar menu', () => {
+  test('docks, undocks, collapses and expands on hover, and keeps it', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the dock is a fixed rail on a phone');
+    await stubAuth(page);
+    await stubApi(page);
+    await signIn(page, isMobile);
+    await page.goto('/dashboard/#/my-profiles');
+    const app = page.locator('#app');
+    const choose = async (name) => {
+      await page.click('#dock-menu-trigger');
+      await page.getByRole('menu', { name: 'Sidebar' }).getByText(name, { exact: true }).click();
+    };
+
+    await choose('Dock right');
+    await expect(app).toHaveAttribute('data-dock', 'right');
+    await choose('Undock');
+    await expect(app).toHaveAttribute('data-dock', 'float');
+    await choose('Dock left');
+    await expect(app).toHaveAttribute('data-dock', 'left');
+
+    // Collapse and Expand on hover: one at a time, and choosing the one that's on expands again.
+    await choose('Collapse');
+    await expect(app).toHaveAttribute('data-rail', 'collapsed');
+    await expect.poll(() => page.locator('#dock').evaluate((el) => el.offsetWidth)).toBe(64);
+    await choose('Expand on hover');
+    await expect(app).toHaveAttribute('data-rail', 'hover');
+    await page.mouse.move(900, 500); // off the dock: a rail
+    await expect.poll(() => page.locator('#dock').evaluate((el) => el.offsetWidth)).toBe(64);
+    await page.hover('#avatar'); // on it: open over the sheet
+    await expect.poll(() => page.locator('#dock').evaluate((el) => el.offsetWidth)).toBe(264);
+    await page.reload();
+    await expect(app).toHaveAttribute('data-rail', 'hover');
+    await choose('Expand on hover');
+    await expect(app).not.toHaveAttribute('data-rail', /./);
+  });
+});
+
+// The top bar: Log out, the tour again (the lightbulb), and feedback.
+test.describe('the dashboard: the top bar', () => {
+  test('the lightbulb replays the tour; Feedback opens Contact on the chosen subject', async ({ page, isMobile }) => {
+    await stubAuth(page);
+    await stubApi(page);
+    await signIn(page, isMobile);
+    await page.goto('/dashboard/#/my-profiles');
+    await expect(page.locator('#settings-menu [data-bind="email"]')).toHaveText('reader@example.com');
+    const tap = (selector) => (isMobile ? page.tap(selector) : page.click(selector));
+
+    // Only steps whose control is on screen: the sidebar's menu is not, on a phone.
+    await tap('#hints');
+    await expect(page.locator('.tour-step')).toHaveText(isMobile ? '1 of 7' : '1 of 8');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.tour')).toHaveCount(0);
+
+    await tap('#feedback-trigger');
+    await expect(page.getByText('What would you like to share?')).toBeVisible();
+    await page.getByRole('link', { name: /Issue/ }).click();
+    await expect(page).toHaveURL(/\/dashboard\/contact\/\?kind=bug$/);
+    await expect(page.getByRole('radio', { name: 'Something broke' })).toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Something broke' })).toBeFocused();
   });
 });
 

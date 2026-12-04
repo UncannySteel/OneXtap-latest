@@ -1,10 +1,10 @@
 /**
  * Settings dropdown: click/keyboard toggle, arrow-key navigation, outside-click + Esc to close.
- * A row is an action (`role="menuitem"`) or one of a set of choices (`menuitemradio`, the
- * application type's picker); `onAction(name, row)` gets the row's data-action and the row.
+ * A row is an action (`role="menuitem"`), one of a set of choices (`menuitemradio`, the
+ * application type's picker, the dock's position) or a toggle (`menuitemcheckbox`); `onAction(name, row)` gets the row's data-action and the row.
  */
 export function initSettings({ root, trigger, menu, onAction }) {
-  const items = () => [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"]')];
+  const items = () => [...menu.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')];
   const isOpen = () => root.hasAttribute('data-open');
 
   // Numbered for the rows' staggered rise as the menu opens (dashboard.css).

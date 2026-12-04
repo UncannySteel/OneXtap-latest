@@ -59,7 +59,7 @@ a { color: inherit; }
   min-height: 100vh;
   min-height: 100dvh;
   display: grid;
-  grid-template-rows: var(--topbar-h) 1fr auto;
+  grid-template-rows: var(--topbar-h) 1fr;
 }
 .app[data-view="workspace"] { height: 100vh; height: 100dvh; }
 .app.is-dragging { user-select: none; cursor: grabbing; }
@@ -122,8 +122,76 @@ a { color: inherit; }
 .settings-trigger:hover .icon { transform: rotate(60deg); }
 .settings-trigger[aria-expanded="true"] .icon { transform: rotate(90deg); }
 
+/* The tour again, feedback, Log out. */
+.topbar-actions { display: flex; align-items: center; gap: 2px; }
+
+/* ---------- Tooltips (data-tip): a small ink label by an icon, edged to read on oat too ---------- */
+/* Right of it by default (a left dock); left of a right dock; under the top bar's
+   buttons. A collapsed dock shows its links' too (below). */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  z-index: 50;
+  top: 50%;
+  left: calc(100% + 8px);
+  padding: 4px 8px;
+  border: var(--rule) solid var(--moss-line);
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--bone);
+  font: 500 12px/1.3 var(--ui);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+  transition: opacity 0.15s;
+}
+:is(.topbar, .dock-bar, .dock-foot) [data-tip]:not([aria-expanded="true"]):is(:hover, :focus-visible)::after { opacity: 1; transition-delay: 0.2s; }
+.topbar-actions:has(:popover-open) [data-tip]::after { display: none; }
+.topbar [data-tip]::after,
+.app[data-view="home"] .dock-bar [data-tip]::after { top: calc(100% + 6px); left: auto; right: 0; transform: none; }
+.app[data-view="workspace"][data-dock="right"] .dock [data-tip]::after,
+.app[data-view="workspace"][data-dock="float"] .dock[data-east] [data-tip]::after { left: auto; right: calc(100% + 8px); }
+/* A link's label is on show except in a collapsed dock; drawn there only, as it
+   would otherwise widen the dock's scroller. */
+.nav-link::after { display: none; }
+
+/* ---------- Feedback: the top bar's popover (the platform's popover: top layer, light dismiss) ---------- */
+.feedback-pop {
+  inset: calc(var(--topbar-h) - 4px) 56px auto auto; /* under its button, Log out's width in from the edge */
+  width: 264px;
+  margin: 0;
+  padding: 10px;
+  border: var(--rule) solid var(--moss-line);
+  border-radius: var(--radius-lg);
+  background: var(--ink-2);
+  color: var(--bone);
+  box-shadow: var(--shadow);
+}
+.feedback-q { margin: 2px 2px 8px; font-size: 13px; font-weight: 600; }
+.feedback-kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.feedback-kinds a {
+  display: grid;
+  justify-items: center;
+  padding: 12px 6px 10px;
+  border: var(--rule) solid var(--moss-line);
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  transition: background 0.2s, border-color 0.2s;
+}
+.feedback-kinds a:is(:hover, :focus-visible) { border-color: color-mix(in srgb, var(--bone) 30%, transparent); background: rgba(233,228,212,.07); }
+.feedback-kinds .icon { margin-bottom: 6px; }
+.feedback-kinds [data-kind="bug"] .icon { color: var(--danger-on-ink); }
+.feedback-kinds [data-kind="idea"] .icon { color: var(--citrine); }
+.feedback-kinds strong { font-size: 13px; }
+.feedback-kinds span { color: var(--ash); font-size: 11px; }
+
 /* ---------- Settings menu: a small ink window ---------- */
-.settings { position: relative; }
+/* Over the dock's nav and the home cards. */
+.settings { position: relative; z-index: 10; }
 .menu {
   position: absolute;
   top: calc(100% + 10px);
@@ -137,7 +205,7 @@ a { color: inherit; }
   opacity: 0;
   visibility: hidden;
   transform: translateY(-8px) scale(0.96);
-  transform-origin: top right;
+  transform-origin: var(--menu-y, top) var(--menu-x, right);
   transition: opacity 0.2s, transform 0.3s var(--ease), visibility 0s linear 0.3s;
 }
 .settings[data-open] .menu {
@@ -212,7 +280,7 @@ a { color: inherit; }
    listed): rows like the actions', the chosen one marked by a citrine dot. */
 .menu-group { display: grid; }
 .menu-group .menu-caption { padding: 6px 10px 4px; }
-.menu [role="menuitemradio"] {
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"]) {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -227,8 +295,8 @@ a { color: inherit; }
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
 }
-.menu [role="menuitemradio"] .icon { color: var(--ash); transition: color 0.2s; }
-.menu [role="menuitemradio"]::after {
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"]) .icon { color: var(--ash); transition: color 0.2s; }
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"])::after {
   content: "";
   flex: none;
   width: 8px;
@@ -237,12 +305,16 @@ a { color: inherit; }
   border-radius: 50%;
   box-shadow: inset 0 0 0 var(--rule) var(--moss-line);
 }
-.menu [role="menuitemradio"][aria-checked="true"]::after { background: var(--citrine); box-shadow: none; }
-.menu [role="menuitemradio"][aria-checked="true"] .icon,
-.menu [role="menuitemradio"]:hover .icon,
-.menu [role="menuitemradio"]:focus-visible .icon { color: var(--citrine); }
-.menu [role="menuitemradio"]:hover,
-.menu [role="menuitemradio"]:focus-visible { background: rgba(233,228,212,.07); outline: none; }
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"])[aria-checked="true"]::after { background: var(--citrine); box-shadow: none; }
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"]):is([aria-checked="true"], :hover, :focus-visible) .icon { color: var(--citrine); }
+.menu :is([role="menuitemradio"], [role="menuitemcheckbox"]):is(:hover, :focus-visible) { background: rgba(233,228,212,.07); outline: none; }
+/* The sidebar's menu: small and plain; a dot marks only what's on. */
+.menu-sm { width: max-content; min-width: 164px; padding: 4px; }
+.menu-sm > [role^="menuitem"] { gap: 9px; padding: 6px 8px; font-size: 13px; }
+.menu-sm .icon { width: 15px; height: 15px; }
+.menu-sm .menu-sep { margin: 4px; }
+.menu-sm > [role^="menuitem"]::after { width: 6px; height: 6px; }
+.menu-sm > [aria-checked="false"]::after { visibility: hidden; }
 
 /* ---------- Stage ---------- */
 .stage { position: relative; min-height: 0; }
@@ -318,7 +390,7 @@ a { color: inherit; }
 
 /* ---------- Home view: the landing's hero, centred ---------- */
 /* It fits the window: every height below scales with the viewport's (vh),
-   so the top bar, the profile, the cards and the footer share one screen
+   so the top bar, the profile and the cards share one screen
    down to about 540px tall. Shorter than that, the page scrolls. */
 .app[data-view="home"] .stage {
   display: flex;
@@ -329,9 +401,11 @@ a { color: inherit; }
 }
 .app[data-view="home"] .dock-body { display: contents; }
 .app[data-view="home"] .workspace,
-.app[data-view="home"] .dock-bar,
+.app[data-view="home"] .dock-grip,
 .app[data-view="home"] .dock-resize,
-.app[data-view="home"] .nav-link[data-id="overview"] { display: none; }
+.app[data-view="home"] .dock-foot { display: none; }
+/* Settings: the stage's top right, under Log out. */
+.app[data-view="home"] .dock-bar { position: absolute; top: 12px; right: 14px; padding: 0; }
 .app[data-view="home"] .dock {
   display: flex;
   flex-direction: column;
@@ -454,6 +528,7 @@ a { color: inherit; }
 
 .app[data-view="workspace"] .dock {
   position: relative;
+  z-index: 20; /* its menus, and the hover-open rail, over the sheet */
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -465,7 +540,7 @@ a { color: inherit; }
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  padding: 8px 12px 16px;
+  padding: 0 12px 16px;
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--moss-line) transparent;
@@ -522,8 +597,7 @@ a { color: inherit; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin: 0 -4px;
-  padding: 2px 0;
+  padding: 4px 8px 0;
   border-radius: var(--radius-sm);
   color: var(--ash);
   cursor: grab;
@@ -531,7 +605,13 @@ a { color: inherit; }
 }
 .dock-grip { padding: 4px; display: grid; place-items: center; transition: color 0.2s; }
 .dock-bar:hover .dock-grip { color: var(--citrine); }
-.dock-controls { display: flex; gap: 2px; cursor: auto; }
+/* The sidebar's own menu, bottom right; it opens upward. */
+.dock-foot { display: flex; justify-content: flex-end; padding: 0 8px 8px; }
+.dock-foot .menu { top: auto; bottom: calc(100% + 10px); --menu-y: bottom; }
+.dock-foot .settings:not([data-open]) .menu { transform: translateY(8px) scale(0.96); }
+/* In the dock the menus open over the sheet: rightward from a left dock or a rail
+   (wider screens open them leftward from a right dock, below). */
+.app[data-view="workspace"] .dock .menu { left: 0; right: auto; --menu-x: left; }
 
 .app[data-view="workspace"] .profile {
   display: flex;
@@ -671,30 +751,6 @@ a { color: inherit; }
 .snap-hint[data-side="left"] { left: 8px; }
 .snap-hint[data-side="right"] { right: 8px; }
 .snap-hint[data-active] { opacity: 1; transform: none; }
-
-/* ---------- Footer: the landing's foot-bar labels ---------- */
-.footer {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  gap: 16px;
-  padding: 16px var(--pad);
-  border-top: var(--rule) solid var(--moss-line);
-  background: var(--ink);
-}
-.footer a {
-  color: var(--ash);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  text-decoration: none;
-  transition: color 0.25s;
-}
-.footer a:hover { color: var(--citrine); }
-.footer a:first-child { justify-self: start; }
-.footer a:last-child { justify-self: end; }
-.app[data-view="workspace"] .footer { padding-block: 10px; }
 
 /* ---------- Buttons (the landing's pills) ---------- */
 .btn {
@@ -1018,7 +1074,7 @@ html:has(dialog[open]) .cursor { opacity: 0; }
 html.has-fine-cursor .dock-bar,
 html.has-fine-cursor .app.is-dragging,
 html.has-fine-cursor .app.is-dragging * { cursor: none; }
-html.has-fine-cursor .dock-controls .icon-btn { cursor: pointer; }
+html.has-fine-cursor .dock-bar .settings { cursor: auto; }
 @media (hover: none), (pointer: coarse) { .cursor { display: none; } }
 
 /* ---------- View transitions (progressive enhancement) ---------- */
@@ -1048,6 +1104,38 @@ html[data-vt="leave"]::view-transition-old(workspace) { animation: sheet-out 0.3
   .cursor { display: none; }
 }
 
+/* ---------- Collapsed, or expand on hover (the dock's menu): an icon rail ---------- */
+/* The narrow screens' rail (below), by choice. Hovered, focused from the keyboard or
+   with a menu open, the hover rail opens over the sheet, toward the screen's middle. */
+@media (min-width: 760px) {
+  .app[data-view="workspace"][data-dock="right"] .dock .menu,
+  .app[data-view="workspace"][data-dock="float"] .dock[data-east] .menu { left: auto; right: 0; --menu-x: right; }
+
+  .app[data-view="workspace"][data-dock="left"][data-rail] .stage { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .app[data-view="workspace"][data-dock="right"][data-rail] .stage { grid-template-columns: minmax(0, 1fr) var(--rail-w); }
+  .app[data-view="workspace"][data-rail] .dock { width: var(--rail-w); transition: width 0.3s var(--ease), margin 0.3s var(--ease), box-shadow 0.3s; }
+  .app[data-view="workspace"][data-rail="hover"] .dock:is(:hover, :has(:focus-visible, [data-open])) { width: var(--dock-w); box-shadow: var(--shadow); }
+  .app[data-view="workspace"][data-dock="right"][data-rail="hover"] .dock:is(:hover, :has(:focus-visible, [data-open])),
+  .app[data-view="workspace"][data-dock="float"][data-rail="hover"] .dock[data-east]:is(:hover, :has(:focus-visible, [data-open])) { margin-left: calc(var(--rail-w) - var(--dock-w)); }
+  /* Expand on hover: the gear and the sidebar button keep the rail's place, open or not,
+     so they never slide out from under the pointer. */
+  .app[data-view="workspace"][data-rail="hover"] :is(.dock-bar, .dock-foot) { padding-inline: 0; justify-content: flex-start; }
+  .app[data-view="workspace"][data-rail="hover"][data-dock="right"] :is(.dock-bar, .dock-foot),
+  .app[data-view="workspace"][data-rail="hover"][data-dock="float"] .dock[data-east] :is(.dock-bar, .dock-foot) { justify-content: flex-end; }
+  .app[data-view="workspace"][data-rail="hover"] :is(.dock-bar, .dock-foot) .settings { display: flex; justify-content: center; width: var(--rail-w); }
+  .app[data-view="workspace"][data-rail="hover"] .dock-grip { display: none; }
+
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) :is(.dock-grip, .dock-resize, .profile-text, .nav-label) { display: none; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) :is(.dock-bar, .dock-foot) { justify-content: center; padding-inline: 0; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .dock-body { padding-inline: 8px; align-items: center; overflow: visible; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .nav-link::after { display: block; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .nav-link:is(:hover, :focus-visible)::after { opacity: 1; transition-delay: 0.2s; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .profile { padding: 4px 0 12px; justify-content: center; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .avatar { width: 38px; height: 38px; font-size: 17px; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .nav { align-self: stretch; }
+  :is(.app[data-view="workspace"][data-rail="collapsed"] .dock, .app[data-view="workspace"][data-rail="hover"] .dock:not(:hover, :has(:focus-visible, [data-open]))) .nav-link { justify-content: center; padding-inline: 10px; }
+}
+
 /* ---------- Narrow screens: home stacks, dock becomes an icon rail ---------- */
 @media (max-width: 759px) {
   .app[data-view="home"] .nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -1056,7 +1144,7 @@ html[data-vt="leave"]::view-transition-old(workspace) { animation: sheet-out 0.3
 
   .app[data-view="workspace"][data-dock] .stage { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
   .app[data-view="workspace"][data-dock] .dock {
-    position: static;
+    position: relative;
     order: 0;
     width: auto;
     max-height: none;
@@ -1067,15 +1155,14 @@ html[data-vt="leave"]::view-transition-old(workspace) { animation: sheet-out 0.3
   }
   .app[data-view="workspace"] .dock-body { padding: 10px 8px; align-items: center; }
   .app[data-view="workspace"] .dock-resize,
-  .app[data-view="workspace"] .dock-bar,
+  .app[data-view="workspace"] .dock-grip,
+  .app[data-view="workspace"] .dock-foot,
   .app[data-view="workspace"] .profile-text,
   .app[data-view="workspace"] .nav-label { display: none; }
+  .app[data-view="workspace"] .dock-bar { justify-content: center; padding-inline: 0; }
   .app[data-view="workspace"] .profile { padding: 4px 0 12px; justify-content: center; }
   .app[data-view="workspace"] .avatar { width: 38px; height: 38px; font-size: 17px; }
   .app[data-view="workspace"] .nav { align-self: stretch; }
   .app[data-view="workspace"] .nav-link { justify-content: center; padding: 11px; }
   .workspace { padding: 24px 16px; }
-  .footer { grid-template-columns: 1fr; justify-items: center; gap: 8px; }
-  .footer a:first-child, .footer a:last-child { justify-self: center; }
-  .app[data-view="workspace"] .footer { display: none; }
 }

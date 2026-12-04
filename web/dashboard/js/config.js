@@ -4,10 +4,8 @@
 //
 // `feature` is the flag in the application type's `features`
 // (src/applicationTypes.js) that shows it: a type that turns it off hides the
-// workspace everywhere, and a route to it lands on Overview. The labels are
+// workspace everywhere, and a route to it lands on the home view. The labels are
 // Job's; a type renames Answer Studio and Cover Letter (js/application-type.js).
-
-export const overview = { id: 'overview', label: 'Overview', icon: 'overview' };
 
 export const workspaces = [
   {

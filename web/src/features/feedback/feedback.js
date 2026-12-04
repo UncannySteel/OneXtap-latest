@@ -107,5 +107,16 @@ export function initFeedback(opts) {
     }).then(function () { setBusy(false); });
   });
 
+  // A link can open the window on a subject, ?kind=bug (the dashboard's Feedback
+  // popover). After this returns, so the page's onToggle hold is in place.
+  var kind = new URLSearchParams(location.search).get('kind');
+  if (Array.prototype.some.call(form.elements.kind, function (r) { return r.value === kind; })) {
+    setTimeout(function () {
+      dialog.open();
+      form.elements.kind.value = kind;
+      form.querySelector('input[name="kind"]:checked').focus();
+    });
+  }
+
   return dialog;
 }

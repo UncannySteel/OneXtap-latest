@@ -1,4 +1,4 @@
-import { overview, plans, workspaces, legacyViews } from './config.js';
+import { plans, workspaces, legacyViews } from './config.js';
 import { routeTo, TYPE_ICONS, workspacesFor } from './application-type.js';
 import { initCursor } from './cursor.js';
 import { initDock } from './dock.js';
@@ -101,12 +101,10 @@ function applyChange(change) {
 // name is read once). Only the type's workspaces; the home view lays out one
 // card column per workspace (--cards).
 function renderNav() {
-  const items = [overview, ...shown];
   nav.style.setProperty('--cards', String(shown.length));
-  nav.innerHTML = '<span class="nav-thumb" aria-hidden="true"></span>' + items
+  nav.innerHTML = '<span class="nav-thumb" aria-hidden="true"></span>' + shown
     .map((item, n) => {
-      const href = item === overview ? '#/' : `#/${item.id}`;
-      return `<a class="nav-link" href="${href}" data-id="${item.id}" title="${item.label}"
+      return `<a class="nav-link" href="#/${item.id}" data-id="${item.id}" aria-label="${item.label}" data-tip="${item.label}"
                  style="view-transition-name: nav-${item.id}; --n: ${n}">
                 ${icon(item.icon, 20)}<span class="nav-label"><span class="nav-word">${item.label}</span><span class="nav-word nav-word-alt" aria-hidden="true">${item.label}</span></span>
               </a>`;
@@ -137,14 +135,14 @@ const moveKind = (from, to) => (from === 'home' ? (to === 'workspace' ? 'enter' 
 function renderRoute() {
   const { ws, hidden } = routeTo(routeId(), shown, workspaces);
   // A workspace the type turns off (a deep link, or the popup's ?view=jobs
-  // under College) is Overview, and the address says so.
+  // under College) is the home view, and the address says so.
   if (hidden) history.replaceState(history.state, '', `${location.pathname}${location.search}#/`);
   const dockAppears = app.dataset.view !== 'workspace';
   routed = true;
   app.dataset.view = ws ? 'workspace' : 'home';
 
   nav.querySelectorAll('.nav-link').forEach((link) => {
-    const active = link.dataset.id === (ws ? ws.id : overview.id);
+    const active = link.dataset.id === ws?.id;
     if (active) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
@@ -266,6 +264,14 @@ deleteDialog.addEventListener('close', async () => {
     // Nothing was deleted (deleteAccount throws before clearing anything); the same words whatever the cause.
     toast('Could not delete your account. Try again in a moment, or contact us.', 'error');
   }
+});
+
+// ---------- Top bar: the tour again ----------
+
+$('hints').addEventListener('click', async () => {
+  if (document.querySelector('.tour')) return;
+  const { startTour } = await import('./tour.js');
+  startTour({ workspaces: shown });
 });
 
 // ---------- Application type ----------
@@ -499,6 +505,9 @@ async function boot() {
     menu: $('settings-menu'),
     onAction: (name, item) => actions[name]?.(item),
   });
+  // The sidebar's menu: dock.js acts on its rows; this only opens and closes it.
+  initSettings({ root: $('dock-menu'), trigger: $('dock-menu-trigger'), menu: $('dock-menu-list'), onAction: () => {} });
+  $('log-out').addEventListener('click', actions['log-out']);
 
   initCursor(app);
 
@@ -549,8 +558,8 @@ async function boot() {
   renderRoute();
   // The kind of move tells the CSS how to deal the workspace sheet.
   addEventListener('hashchange', () => transition(renderRoute, moveKind(app.dataset.view, routeView())));
-  addEventListener('resize', () => moveThumb({ instant: true }));
-  document.fonts?.ready.then(() => moveThumb({ instant: true }));
+  // The nav changes size on a window resize, a font load, and the dock's collapse or hover: the thumb follows.
+  new ResizeObserver(() => moveThumb({ instant: true })).observe(nav);
 
   try {
     user = await services.getCurrentUser(session);

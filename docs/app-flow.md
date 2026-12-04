@@ -674,7 +674,8 @@ webhook leaves it (since 2026-10-20).
 
 ## 9. Account settings (dashboard)
 
-The settings menu (`web/dashboard/js/settings.js`, actions in `main.js`):
+The settings menu (the gear at the dock's top right; `web/dashboard/js/settings.js`,
+actions in `main.js`), and Log out, the top bar's button:
 
 - **Change avatar** — an image of up to 5 MB, kept on this device
   (`onextap_avatar_<user id>`). Without one: the Google photo, else initials.

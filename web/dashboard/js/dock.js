@@ -2,6 +2,7 @@ import { storage, transition } from './util.js';
 
 const STORAGE_KEY = 'dashboard.dock';
 const MODES = ['left', 'right', 'float'];
+const RAILS = ['collapsed', 'hover']; // null: expanded
 const SNAP_EDGE = 56; // px from the viewport edge that triggers a dock-snap while dragging
 const MARGIN = 12;
 const DRAG_THRESHOLD = 4;
@@ -11,7 +12,8 @@ const KEY_STEP = 16;
 const canFloat = matchMedia('(min-width: 760px)');
 
 /**
- * Dock panel in the workspace view: docked left, docked right, or floating.
+ * Dock panel in the workspace view: docked left, docked right, or floating; expanded,
+ * collapsed to an icon rail, or a rail that expands on hover (its menu, at the bottom).
  * Drag the bar to undock; drop near an edge to re-dock; double-click to toggle.
  * Drag the inner edge (or focus it and use arrow keys) to resize; double-click it to reset.
  */
@@ -25,8 +27,10 @@ export function initDock({ app, dock, handle, resizer, hints }) {
     x: Number.isFinite(saved.x) ? saved.x : null,
     y: Number.isFinite(saved.y) ? saved.y : null,
     width: Number.isFinite(saved.width) ? saved.width : defaultWidth,
+    rail: RAILS.includes(saved.rail) ? saved.rail : null,
   };
   const controls = [...dock.querySelectorAll('[data-dock-to]')];
+  const rails = [...dock.querySelectorAll('[data-rail-to]')];
   const topbar = app.querySelector('.topbar');
 
   const save = () => storage.set(STORAGE_KEY, state);
@@ -39,6 +43,8 @@ export function initDock({ app, dock, handle, resizer, hints }) {
     state.y = Math.round(Math.min(Math.max(y, minY), maxY));
     dock.style.setProperty('--float-x', `${state.x}px`);
     dock.style.setProperty('--float-y', `${state.y}px`);
+    // Floating in the right half, its menus and its hover-open grow leftward (dashboard.css).
+    dock.toggleAttribute('data-east', state.x + dock.offsetWidth / 2 > innerWidth / 2);
   }
 
   const maxWidth = () => Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, Math.round(innerWidth / 2)));
@@ -61,7 +67,10 @@ export function initDock({ app, dock, handle, resizer, hints }) {
 
   function apply() {
     app.dataset.dock = state.mode;
-    controls.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.dockTo === state.mode)));
+    if (state.rail) app.dataset.rail = state.rail;
+    else delete app.dataset.rail;
+    controls.forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.dockTo === state.mode)));
+    rails.forEach((btn) => btn.setAttribute('aria-checked', String(btn.dataset.railTo === state.rail)));
     if (isFloating()) {
       place(state.x ?? MARGIN * 2, state.y ?? topbar.offsetHeight + MARGIN * 2);
     }
@@ -80,15 +89,24 @@ export function initDock({ app, dock, handle, resizer, hints }) {
     transition(apply);
   }
 
-  controls.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.dockTo)));
+  // Collapse and Expand on hover are toggles, one at a time: choosing the one that's on expands the dock.
+  function setRail(rail) {
+    state.rail = state.rail === rail ? null : rail;
+    save();
+    transition(apply);
+  }
 
+  controls.forEach((btn) => btn.addEventListener('click', () => setMode(btn.dataset.dockTo)));
+  rails.forEach((btn) => btn.addEventListener('click', () => setRail(btn.dataset.railTo)));
+
+  // The settings button and its menu sit in the bar; they don't drag it.
   handle.addEventListener('dblclick', (e) => {
-    if (e.target.closest('[data-dock-to]')) return;
+    if (e.target.closest('.settings')) return;
     setMode(state.mode === 'float' ? state.lastDocked : 'float');
   });
 
   handle.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 || e.target.closest('[data-dock-to]') || !canFloat.matches) return;
+    if (e.button !== 0 || e.target.closest('.settings') || !canFloat.matches) return;
     e.preventDefault(); // no text selection while dragging
     const start = { x: e.clientX, y: e.clientY };
     let offset = null;

@@ -35,13 +35,13 @@ async function chooseType(page, label) {
 }
 
 /**
- * The workspaces in the nav, by name (Overview first; it is hidden on the
- * home view). Polled: a type change redraws the nav inside a view transition.
+ * The workspaces in the nav, by name. Polled: a type change redraws the nav
+ * inside a view transition.
  */
 const expectNav = (page, names) =>
-  expect.poll(() => page.locator('#nav .nav-link').evaluateAll((links) => links.map((a) => a.title))).toEqual(names);
-const JOB_NAV = ['Overview', 'Job Matches', 'My Profiles', 'Answer Studio', 'Cover Letter'];
-const COLLEGE_NAV = ['Overview', 'My Profiles', 'Application Essays', 'Personal Statement'];
+  expect.poll(() => page.locator('#nav .nav-link').evaluateAll((links) => links.map((a) => a.getAttribute('aria-label')))).toEqual(names);
+const JOB_NAV = ['Job Matches', 'My Profiles', 'Answer Studio', 'Cover Letter'];
+const COLLEGE_NAV = ['My Profiles', 'Application Essays', 'Personal Statement'];
 
 test.describe('the dashboard with every application type listed', () => {
   test.beforeEach(async ({ page }) => {
@@ -88,7 +88,7 @@ test.describe('the dashboard with every application type listed', () => {
     // Changing it there re-renders the open workspace in place.
     await chooseType(page, 'Scholarship');
     await expect(page.locator('.ws-title')).toHaveText('Scholarship Essay');
-    await expectNav(page, ['Overview', 'My Profiles', 'Essay Answers', 'Scholarship Essay']);
+    await expectNav(page, ['My Profiles', 'Essay Answers', 'Scholarship Essay']);
     await chooseType(page, 'College / University');
     await expect(page.locator('.ws-title')).toHaveText('Personal Statement');
     expect(await page.evaluate(() => window.__sameDocument)).toBe(true);

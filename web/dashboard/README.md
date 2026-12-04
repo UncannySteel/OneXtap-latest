@@ -26,7 +26,7 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 
 | File | What it's for |
 | --- | --- |
-| `index.html` | Page shell: top bar, settings menu, profile/dock, workspace, footer, dialogs |
+| `index.html` | Page shell: top bar (the tour, the feedback popover, Log out), profile/dock with the settings menu and the sidebar menu, workspace, dialogs |
 | `css/tokens.css` | The landing page's colours, fonts and easing curves, plus radii and sizes — retheme here |
 | `css/dashboard.css` | Type roles, layout for the home view, the docked/floating workspace view, mobile, and the cursor |
 | `css/workspaces.css` | The four workspaces' styles, on the dashboard's tokens only |
@@ -38,7 +38,7 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 | `js/subscription.js` | The plan panel: Standard, Pro renewing, Pro ending (with "Keep Pro"), Pro without dates; upgrade, switch, billing |
 | `js/settings.js` | Settings dropdown (keyboard + outside-click handling) |
 | `js/tour.js` | The first-run tour |
-| `js/dock.js` | Dock left / right / floating, drag, edge-snap, resize — persisted in `localStorage` |
+| `js/dock.js` | Dock left / right / floating, collapsed / expand on hover, drag, edge-snap, resize — persisted in `localStorage` |
 | `js/motion.js` | The landing's masked-word headline rise, and the reduced-motion check |
 | `js/cursor.js` | The landing's cursor: a trailing citrine ring; a "Drag" grip over the dock bar |
 | `js/util.js` | Toasts, view transitions, and the dashboard's own UI state in `localStorage` |
@@ -93,9 +93,10 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 
 ## Behaviour
 
-- Home (`#/`): centred avatar, name, plan tag, one-liner, workspace cards, sized from the viewport's height so the whole view (top bar to footer) fits the window without scrolling, down to about 540px tall. On load the name rises word by word through masks and the rest follows on a stagger; a card lifts on hover, its citrine edge wipes in and its label rolls into italic.
+- Home (`#/`): centred avatar, name, plan tag, one-liner, workspace cards, sized from the viewport's height so the whole view fits the window without scrolling, down to about 540px tall. On load the name rises word by word through masks and the rest follows on a stagger; a card lifts on hover, its citrine edge wipes in and its label rolls into italic.
 - Clicking a workspace routes to `#/<id>`; the profile and buttons animate into the dock (View Transitions API, falls back to an instant switch). The oat workspace sheet is dealt in (`enter`), dealt over the last one (`swap`) or slid away (`leave`); the dock's citrine thumb slides to the open workspace.
-- Dock: buttons to dock left / undock / dock right. Drag the dock's top bar to float it anywhere; drop near the left or right edge to re-dock; double-click the bar to toggle.
+- Top bar: the brand goes home (`#/`); top right, a lightbulb that replays the tour (steps for what's on screen), Feedback, and Log out at the far right. Feedback is a small popover whose Issue and Idea open Contact's feedback window on that subject (`/dashboard/contact/?kind=bug|idea`; any `?kind=` the window offers works on `/contact/` too). Icon buttons show a small label on hover (`data-tip`), the collapsed dock's links too. No footer: Contact and Privacy live at `/dashboard/contact/` and `/dashboard/privacy/`. Settings (account, credits, plan, avatar, delete) is the gear at the dock's top right; on the home view it sits at the stage's top right.
+- Dock: the sidebar menu at its bottom right docks it left or right, undocks it, collapses it to an icon rail, or makes it a rail that expands over the sheet on hover (or keyboard focus). Drag the dock's top bar to float it anywhere; drop near the left or right edge to re-dock; double-click the bar to toggle.
 - Resize: drag the dock's inner edge (200–480px, capped at half the viewport), or focus it and use the arrow keys / Home / End. Double-click the edge to reset to the default `--dock-w`.
 - Under 760px wide the dock collapses to an icon rail and floating is disabled.
 - Reduced motion: every animation and transition is off, headlines aren't split, and the custom cursor isn't mounted. It's also skipped on touch.

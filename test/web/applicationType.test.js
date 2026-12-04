@@ -138,9 +138,29 @@ const JOB_TOUR = [
     title: 'Your account',
     text: 'Your credits, your plan and your account settings live here. Premium adds custom forms and takes the limits off the AI.',
   },
+  {
+    target: '#dock-menu-trigger',
+    title: 'Your sidebar',
+    text: 'Dock it left or right, float it anywhere, collapse it to icons, or have it open when you point at it.',
+  },
+  {
+    target: '#feedback-trigger',
+    title: 'Tell us',
+    text: 'Something broken, or an idea: it goes straight to the people building Onextap.',
+  },
+  {
+    target: '#log-out',
+    title: 'Log out',
+    text: 'Signs you out. Your profiles are cleared from this site in this browser; the extension keeps its own copy.',
+  },
+  {
+    target: '#hints',
+    title: 'Tips, any time',
+    text: 'This replays the tour, from wherever you are.',
+  },
 ];
 
-test('tour: Job (and Internship) walk the same four steps as before', () => {
+test('tour: Job (and Internship) walk the same steps', () => {
   assert.deepEqual(tourSteps(workspacesFor(type('job'), workspaces)), JOB_TOUR);
   assert.deepEqual(tourSteps(workspacesFor(type('internship'), workspaces)), JOB_TOUR);
 });
@@ -156,7 +176,7 @@ test('tour: a step pointing at a hidden workspace is left out', () => {
   const job = type('job');
   const noVault = { ...job, features: { ...job.features, vault: false } };
   const steps = tourSteps(workspacesFor(noVault, workspaces));
-  assert.equal(steps.length, 3);
+  assert.equal(steps.length, JOB_TOUR.length - 1);
   assert.ok(steps.every((s) => !s.target.includes('answer-studio')));
 });
 

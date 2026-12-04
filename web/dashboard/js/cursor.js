@@ -73,7 +73,7 @@ export function initCursor(app) {
     const t = e.target instanceof Element ? e.target : null;
     if (!t) return;
     const sash = !!t.closest('.dock-resize');
-    const drag = !sash && !t.closest('[data-dock-to]') && !!t.closest('.dock-bar');
+    const drag = !sash && !t.closest('.settings') && !!t.closest('.dock-bar');
     el.classList.toggle('is-hidden', sash);
     el.classList.toggle('is-drag', drag);
     el.classList.toggle('is-hot', !sash && !drag && !!t.closest(HOT));
