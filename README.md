@@ -243,10 +243,13 @@ npm run add-companies -- <careers-url-or-slug>  # Add a board to the feed (--dry
 
 ### Job feed collector
 
-`collector/` reads public Greenhouse and Lever boards (Ashby and
-SmartRecruiters come in later phases) into the `companies` and `jobs`
+`collector/` reads public Greenhouse, Lever and Ashby boards
+(SmartRecruiters comes in a later phase) into the `companies` and `jobs`
 tables, once a day from `.github/workflows/collect-jobs.yml` (21:30 UTC, or
-run it by hand from the Actions tab). The plan, its phases and the decisions
+run it by hand from the Actions tab). Each job gets skills, role families and
+a seniority level from the dictionaries in `matching/config/`, which you can
+edit without touching code (bump the file's `version` when you do). Every
+run re-tags every active job, so an edit applies on the next run. The plan, its phases and the decisions
 behind them are in `docs/plans/active/job-feed.md`. To switch it on:
 
 1. Apply `supabase/migrations/010_job_feed.sql` (and record it in
@@ -259,7 +262,8 @@ behind them are in `docs/plans/active/job-feed.md`. To switch it on:
    file is on the default branch. Before that, run `npm run collect` locally.
 
 Each run records its counts, the database size and any warning in the
-`collector_runs` table. Job descriptions are never stored, only a hash.
+`collector_runs` table. Job descriptions are never stored, only a hash and
+what was extracted from them.
 
 `npm run build:release` refuses unless `.env` holds production's addresses
 (pass or fail per variable, never a value), builds `dist-release/` with a

@@ -165,7 +165,7 @@ role; no table is keyed to a user and none holds profile data. Plan:
 | Table | Rows | Browser access |
 |---|---|---|
 | `companies` | One ATS board: `ats` + `slug` (unique), `is_active`, `consecutive_failures` (off at 5), `last_checked_at`, `last_job_count`, `source` (seed / discovered / manual) | `authenticated` reads; `anon` nothing |
-| `jobs` | One posting: `(company_id, external_id)` unique, title, `location_raw`, `countries` (ISO alpha-2), `remote_type`, `apply_url`, `posted_at`, `role_families` / `seniority` / `skills` (Phase 2), `content_hash`, `is_active`, `first_seen_at`, `last_seen_at`. **No description**: the text is read, hashed and discarded | `authenticated` reads; `anon` nothing |
+| `jobs` | One posting: `(company_id, external_id)` unique, title, `location_raw`, `countries` (ISO alpha-2), `remote_type`, `apply_url`, `posted_at`, `role_families` / `seniority` / `skills` (from `matching/config/`, rewritten every run), `content_hash`, `is_active`, `first_seen_at`, `last_seen_at`. **No description**: the text is read, hashed and discarded | `authenticated` reads; `anon` nothing |
 | `collector_runs` | One run: counts, database size and warnings in `notes` | none |
 
 A failed board fetch never touches that board's jobs; a posting missing from a

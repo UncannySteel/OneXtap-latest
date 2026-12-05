@@ -1,6 +1,7 @@
-# Collect jobs: reads the public Greenhouse and Lever boards listed in
-# collector/companies.seed.csv (plus any added with collector/add-companies.js)
-# and writes postings to Supabase (docs/plans/active/job-feed.md).
+# Collect jobs: reads the public Greenhouse, Lever and Ashby boards listed in
+# collector/companies.seed.csv (plus any added with collector/add-companies.js),
+# tags each posting with skills, role families and seniority from
+# matching/config/, and writes it to Supabase (docs/plans/active/job-feed.md).
 #
 # Required repository secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 # Optional repository variables: MAX_ACTIVE_JOBS (default 150000),

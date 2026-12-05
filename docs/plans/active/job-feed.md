@@ -5,8 +5,9 @@ how that spec lands in *this* repository, the decisions taken where the two
 disagree, and the module contracts each phase is built against. Read it before
 touching `collector/`, `matching/config/` or migration `010`.
 
-Status: **Phase 1 built and verified locally (2026-12-05); migration 010 not
-applied anywhere yet.** Phases 2–5 not started. See "Phase 1 result" below.
+Status: **Phases 1 and 2 built and verified locally (2026-12-05); migration
+010 not applied anywhere yet.** Phases 3–5 not started. See "Phase 1 result"
+and "Phase 2 result" below.
 
 ---
 
@@ -376,10 +377,12 @@ level, `implies` naming an unknown family.
   Native" is `react_native`, not also `react`). A synonym listed under two
   skills ("c/c++") yields both.
 - Result: unique ids, most frequent first, then first position.
-- A company's own product is not a skill of its postings: `extractJob` drops
-  a skill when the company's name or slug, folded to `[a-z0-9]`, equals one
-  of that skill's synonyms folded the same way (every Datadog posting says
-  "Datadog"; requiring it would mark every candidate down).
+- A company's own name is not a skill of its postings: `extractJob` blanks
+  the company's name (also without "Inc.", "Ltd" ...) and slug in the text
+  before extracting (every Datadog posting says "Datadog"; requiring it would
+  mark every candidate down). Only the name goes: an Okta posting that asks
+  for SSO still gets `iam`, a GitLab posting that asks for Git still gets
+  `git`. (The first version dropped the whole skill and lost exactly those.)
 - Budget: ≤ 1 ms per posting on average over the live fixtures.
 
 ### Role families
@@ -435,3 +438,50 @@ payload). Envelope `{ jobs: [...] }`; an unknown slug is 404 → `not_found`.
 every run, so a dictionary edit applies on the next run). A throw from
 `extract` gives empty values for that posting, never a failed board. Without
 `extract`: `[]`, `null`, `[]`.
+
+## Phase 2 result (2026-12-05)
+
+Verified against the same local Supabase stack, with live boards:
+
+- Two runs over 42 boards (Greenhouse 18, Lever 12, Ashby 12): 7,342 jobs in
+  9 s, then all 7,342 unchanged. Skills on 6,920; at least one role family on
+  2,907 (the rest are sales, recruiting, finance and other non-engineering
+  titles, which get none by design); seniority on all (spec default `mid`).
+  `role_families && array['sdet_qa']` uses `idx_jobs_role_families`, ~1 ms.
+- Extraction costs 0.25 ms per posting (budget 1 ms). 261 skills in 14
+  categories, 11 families, 7 levels.
+- Ashby: 1,529 postings, 0 rejected, all apply URLs on `jobs.ashbyhq.com`;
+  98 without a country, all region-only ("Remote, EMEA", "APJ").
+- Precision spot checks on live text: "Go" (20 of 20 the language), "R",
+  "C", "Swift", "React", "Spark", "Rails", "Helm", "Excel", "fine-tuning",
+  "transformers".
+
+Controller changes after review (all in `matching/`):
+
+- Generic titles ("Senior Software Engineer") take families from the
+  posting's skills. The hints for `devops_sre` included AWS, GCP, Azure,
+  CI/CD, Linux and observability, which nearly every posting names, so most
+  generic titles also became DevOps (709). Hints are now distinctive tools
+  only (Kubernetes, Terraform, Prometheus ...): 385. Same for
+  `data_engineering` (SQL, Python, Kafka removed): 222 → 178.
+- A family match vetoed by an exclude no longer blocks the generic rule
+  ("Software Engineer, Security, Privacy"); `generic_exclude` alone keeps
+  "Quality Control Engineer" out. "privacy" left the security excludes and
+  "marketing" the generic excludes.
+- "on-call" is a duty, not a skill: removed from `site_reliability` (it was
+  on 512 postings).
+- The company rule blanks the company's name in the text instead of dropping
+  the skill that lists it (see "Skills" above).
+
+Carried into Phase 3:
+
+- **Scoring dilution.** Engineering postings carry a median of 11 skills,
+  some generic (`code_review`, `technical_leadership`, `product_roadmap`).
+  `skill_score` divides by all of them, so consider weighting by category
+  or scoring only the categories that matter for the job's families.
+- **SDET acceptance.** The seed has 49 `sdet_qa` postings; the spec's test
+  needs 20 at ≥ 50%. Add QA-heavy boards to the seed before calibrating.
+- **Re-embedding.** The embedding text includes extracted seniority and
+  skills, which change when a dictionary changes but the content hash does
+  not. Store the extractor `version` with each embedding and re-embed rows
+  whose version differs.
