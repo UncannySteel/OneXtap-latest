@@ -1,0 +1,135 @@
+// Per-company diff for the job collector: take one board's fetch outcome,
+// work out which postings are new, changed, unchanged or gone, and write the
+// result through an injected `db` (collector/db.js in production, an
+// in-memory fake in tests).
+//
+// The rules that matter (plan: docs/plans/active/job-feed.md):
+//   * A failed fetch never touches a job. A board that is down must not wipe
+//     its postings; it only counts toward the company's failure streak.
+//   * Jobs are deactivated only after every upsert succeeded, so a partial
+//     write never hides postings that are still live.
+//   * Descriptions are hashed and thrown away. They are never stored.
+
+import { createHash } from 'node:crypto';
+
+// Five bad runs in a row (about five days) and the company is parked.
+const FAILURE_LIMIT = 5;
+
+export function contentHash({ title, description_text, location_raw }) {
+  return createHash('sha256')
+    .update(`${title}\n${location_raw ?? ''}\n${description_text ?? ''}`)
+    .digest('hex');
+}
+
+function empty(status, reason) {
+  return {
+    status,
+    ...(reason ? { reason } : {}),
+    jobsNew: 0,
+    jobsUpdated: 0,
+    jobsUnchanged: 0,
+    jobsDeactivated: 0,
+    changed: [],
+  };
+}
+
+export async function syncCompany({ db, company, source, result, runIso, log }) {
+  if (!result.ok) {
+    const failures = company.consecutive_failures + 1;
+    try {
+      await db.markCompanyFailure(company.id, {
+        checkedAt: runIso,
+        failures,
+        deactivate: failures >= FAILURE_LIMIT,
+      });
+    } catch (err) {
+      log?.error('could not record board failure', { ats: company.ats, slug: company.slug, err });
+      return empty('failed', 'db');
+    }
+    return empty('failed', result.reason);
+  }
+
+  // A throw from normalize counts as an unusable posting, not a failed run.
+  const jobs = new Map();
+  for (const posting of result.postings) {
+    let job = null;
+    try {
+      job = source.normalize(posting, { slug: company.slug });
+    } catch {
+      job = null;
+    }
+    // First wins: Postgres rejects an upsert that touches one row twice.
+    if (job && !jobs.has(job.external_id)) jobs.set(job.external_id, job);
+  }
+
+  // Postings came back but none parsed: the ATS most likely changed its
+  // schema. That is our bug, not the board's, so write nothing and leave the
+  // company's failure count alone.
+  if (result.postings.length > 0 && jobs.size === 0) {
+    log?.error('no posting could be normalized', {
+      ats: company.ats,
+      slug: company.slug,
+      count: result.postings.length,
+    });
+    return empty('failed', 'normalize');
+  }
+
+  const out = empty('ok');
+  try {
+    const existing = new Map(
+      (await db.listCompanyJobs(company.id)).map((row) => [row.external_id, row]),
+    );
+
+    const rows = [];
+    for (const job of jobs.values()) {
+      const hash = contentHash(job);
+      const before = existing.get(job.external_id);
+      if (!before) {
+        out.jobsNew += 1;
+        out.changed.push({ external_id: job.external_id, content_hash: hash });
+      } else if (before.content_hash !== hash) {
+        out.jobsUpdated += 1;
+        out.changed.push({ external_id: job.external_id, content_hash: hash });
+      } else {
+        out.jobsUnchanged += 1;
+      }
+      // Identical keys on every row: PostgREST bulk upserts need them. No
+      // description_text (never stored); id, first_seen_at, role_families,
+      // seniority and skills are left to the column defaults / existing values.
+      rows.push({
+        company_id: company.id,
+        ats: company.ats,
+        external_id: job.external_id,
+        title: job.title,
+        location_raw: job.location_raw ?? null,
+        countries: job.countries ?? [],
+        remote_type: job.remote_type ?? null,
+        apply_url: job.apply_url,
+        posted_at: job.posted_at ?? null,
+        content_hash: hash,
+        is_active: true,
+        last_seen_at: runIso,
+      });
+    }
+
+    if (rows.length > 0) await db.upsertJobs(rows);
+
+    const vanished = [];
+    for (const row of existing.values()) {
+      if (row.is_active && !jobs.has(row.external_id)) vanished.push(row.external_id);
+    }
+    if (vanished.length > 0) {
+      out.jobsDeactivated = Number(await db.deactivateJobs(company.id, vanished)) || 0;
+    }
+
+    await db.markCompanySuccess(company.id, {
+      checkedAt: runIso,
+      jobCount: jobs.size,
+      name: company.name ? undefined : (result.companyName || undefined),
+    });
+  } catch (err) {
+    log?.error('could not write board', { ats: company.ats, slug: company.slug, err });
+    return empty('failed', 'db');
+  }
+  return out;
+}

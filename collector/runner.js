@@ -1,0 +1,172 @@
+// One collector run, with everything injected (db, sources, http, clock) so a
+// test can drive a whole run with fakes. collector/run.js is the thin entry
+// that wires the real pieces.
+//
+// Shape of a run: record it, make sure the seed boards exist, walk the active
+// companies (oldest-checked first, so a run cut short by the time budget
+// resumes where the last one stopped), sync each, then trim the table and
+// record the totals and the database size.
+
+import { syncCompany } from './sync.js';
+
+const MB = 1024 * 1024;
+const WARN_MB = 400; // free tier is 500 MB
+
+// Round-robin across ATSs, keeping each ATS's own order, so concurrent
+// workers spread over hosts instead of queueing on one.
+function interleave(companies) {
+  const lanes = new Map();
+  for (const c of companies) {
+    if (!lanes.has(c.ats)) lanes.set(c.ats, []);
+    lanes.get(c.ats).push(c);
+  }
+  const out = [];
+  const queues = [...lanes.values()];
+  for (let i = 0; out.length < companies.length; i += 1) {
+    for (const q of queues) if (i < q.length) out.push(q[i]);
+  }
+  return out;
+}
+
+export async function runCollector({
+  db,
+  sources,
+  http,
+  seedRows,
+  log,
+  now = () => new Date(),
+  budgetMs = 40 * 60_000,
+  maxActive = 150_000,
+  inactiveDays = 7,
+  concurrency = 8,
+}) {
+  const stats = {
+    companies_total: 0,
+    companies_ok: 0,
+    companies_failed: 0,
+    companies_skipped_budget: 0,
+    jobs_new: 0,
+    jobs_updated: 0,
+    jobs_unchanged: 0,
+    jobs_deactivated: 0,
+    jobs_deleted: 0,
+    seed_inserted: 0,
+  };
+
+  let runId;
+  try {
+    runId = await db.startRun();
+  } catch (err) {
+    log.error('could not start the run', { err });
+    return { exitCode: 1, stats };
+  }
+  log.info('collector run started', { runId, sources: Object.keys(sources) });
+
+  const notes = [];
+  let runError = null;
+
+  try {
+    stats.seed_inserted = await db.seedCompanies(seedRows ?? []);
+    const companies = interleave(await db.listCompanies({ ats: Object.keys(sources) }));
+    stats.companies_total = companies.length;
+
+    const runIso = now().toISOString();
+    const startedAt = now().getTime();
+    let next = 0;
+
+    const worker = async () => {
+      for (;;) {
+        if (next >= companies.length) return;
+        if (now().getTime() - startedAt >= budgetMs) return;
+        const company = companies[next];
+        next += 1;
+        let outcome;
+        try {
+          const source = sources[company.ats];
+          const result = await source.fetchBoard(http, company.slug);
+          outcome = await syncCompany({ db, company, source, result, runIso, log });
+          if (outcome.status === 'failed') {
+            log.warn('board failed', {
+              ats: company.ats,
+              slug: company.slug,
+              reason: outcome.reason,
+              status: result.status,
+            });
+          }
+        } catch (err) {
+          // fetchBoard and syncCompany should not throw; if one does, one
+          // company fails, not the run.
+          log.error('company crashed', { ats: company.ats, slug: company.slug, err });
+          outcome = { status: 'failed' };
+        }
+        if (outcome.status === 'ok') {
+          stats.companies_ok += 1;
+          stats.jobs_new += outcome.jobsNew;
+          stats.jobs_updated += outcome.jobsUpdated;
+          stats.jobs_unchanged += outcome.jobsUnchanged;
+          stats.jobs_deactivated += outcome.jobsDeactivated;
+        } else {
+          stats.companies_failed += 1;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, concurrency) }, worker));
+    stats.companies_skipped_budget = companies.length - next;
+
+    try {
+      const { deletedInactive, deletedOverCap } = await db.cleanup({ inactiveDays, maxActive });
+      stats.jobs_deleted = deletedInactive + deletedOverCap;
+    } catch (err) {
+      log.error('cleanup failed', { err });
+      notes.push(`cleanup failed: ${err?.message ?? err}`);
+    }
+
+    let sizeMb = null;
+    try {
+      sizeMb = (await db.databaseSizeBytes()) / MB;
+    } catch (err) {
+      log.warn('could not read database size', { err });
+    }
+
+    const http_stats = http?.stats?.() ?? {};
+    notes.unshift(
+      sizeMb === null ? 'db_size=unavailable' : `db_size_mb=${sizeMb.toFixed(1)}`,
+      `http_requests=${http_stats.requests ?? 0}`,
+      `http_retries=${http_stats.retries ?? 0}`,
+      `http_not_found=${http_stats.notFound ?? 0}`,
+      `companies_total=${stats.companies_total}`,
+      `companies_skipped_budget=${stats.companies_skipped_budget}`,
+      `seed_inserted=${stats.seed_inserted}`,
+    );
+    if (sizeMb !== null && sizeMb > WARN_MB) {
+      const warning = `WARNING: database is ${sizeMb.toFixed(1)} MB, above the ${WARN_MB} MB warning line (free tier 500 MB)`;
+      log.warn(warning);
+      notes.push(warning);
+    }
+
+    await db.finishRun(runId, {
+      companies_ok: stats.companies_ok,
+      companies_failed: stats.companies_failed,
+      jobs_new: stats.jobs_new,
+      jobs_updated: stats.jobs_updated,
+      jobs_deactivated: stats.jobs_deactivated,
+      jobs_deleted: stats.jobs_deleted,
+      embeddings_generated: null,
+      notes: notes.join('; '),
+    });
+  } catch (err) {
+    // A run-level database error (seed, list, finish).
+    runError = err;
+    log.error('collector run aborted', { err });
+    try {
+      await db.finishRun(runId, { notes: `aborted: ${err?.message ?? err}` });
+    } catch (finishErr) {
+      log.error('could not record the aborted run', { err: finishErr });
+    }
+  }
+
+  const outage = stats.companies_ok === 0 && stats.companies_failed > 0;
+  const exitCode = runError || outage ? 1 : 0;
+  log.info('collector run finished', { runId, exitCode, ...stats });
+  return { exitCode, stats };
+}

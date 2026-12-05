@@ -1,0 +1,46 @@
+# Collect jobs: reads the public Greenhouse and Lever boards listed in
+# collector/companies.seed.csv (plus any added with collector/add-companies.js)
+# and writes postings to Supabase (docs/plans/active/job-feed.md).
+#
+# Required repository secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
+# Optional repository variables: MAX_ACTIVE_JOBS (default 150000),
+# COLLECTOR_BUDGET_MINUTES (default 40). Unset means the default.
+#
+# Scheduled workflows only run from the default branch, so this does nothing
+# on a feature branch until it is merged; use "Run workflow" to test.
+#
+# Minutes: GitHub gives a private repository 2,000 free minutes a month. This
+# job is meant to stay under 45 minutes a run (about 1,350 a month).
+name: Collect jobs
+
+on:
+  schedule:
+    - cron: '30 21 * * *' # 03:00 IST
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: collect-jobs
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --prefix server --omit=dev --no-audit --no-fund
+      - run: node collector/run.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MAX_ACTIVE_JOBS: ${{ vars.MAX_ACTIVE_JOBS }}
+          COLLECTOR_BUDGET_MINUTES: ${{ vars.COLLECTOR_BUDGET_MINUTES }}
+          LOG_LEVEL: info

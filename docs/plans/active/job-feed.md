@@ -5,7 +5,8 @@ how that spec lands in *this* repository, the decisions taken where the two
 disagree, and the module contracts each phase is built against. Read it before
 touching `collector/`, `matching/config/` or migration `010`.
 
-Status: **Phase 1 in progress.** Phases 2–5 not started.
+Status: **Phase 1 built and verified locally (2026-12-05); migration 010 not
+applied anywhere yet.** Phases 2–5 not started. See "Phase 1 result" below.
 
 ---
 
@@ -112,7 +113,7 @@ export function createHttpClient({
 ```
 
 `getJson(url)` never throws and resolves to
-`{ ok: true, status, data }` or `{ ok: false, status, reason, attempts }`,
+`{ ok: true, status, data, attempts }` or `{ ok: false, status, reason, attempts }`,
 `reason` ∈ `not_found` (404) · `http` (other 4xx) · `rate_limited` (429 after
 retries) · `server` (5xx after retries) · `timeout` · `network` · `parse`
 (2xx, body not JSON).
@@ -177,7 +178,7 @@ export const greenhouse = {
 
 ```js
 export function contentHash({ title, description_text, location_raw }) → sha256 hex
-export async function syncCompany({ db, company, result, runIso, log })
+export async function syncCompany({ db, company, source, result, runIso, log })
   → { status: 'ok'|'failed', reason?, jobsNew, jobsUpdated, jobsUnchanged,
       jobsDeactivated, changed: [{ external_id, content_hash }] }
 ```
@@ -253,6 +254,40 @@ Functions `collector_cleanup(p_inactive_days int, p_max_active int)` and
 re-runnable, touches no existing object.
 
 ---
+
+## Phase 1 result (2026-12-05)
+
+Verified against a local Supabase Postgres 15 (`supabase/postgres:15.8.1.085`)
+behind PostgREST v12, with the real collector fetching the live boards:
+
+- Run 1: 50 seed boards inserted, 30 Greenhouse and Lever boards fetched,
+  5,813 jobs written in 6 s with 30 requests. Run 2: 0 seeded, all 5,813
+  unchanged; ids and `first_seen_at` kept, `last_seen_at` bumped.
+- A posting gone from a board is deactivated. A board that answers 404 keeps
+  its jobs active and counts one failure; the fifth failure parks it.
+  Inactive jobs older than 7 days are purged, newer ones kept.
+- `MAX_ACTIVE_JOBS=5000` trims to exactly 5,000, keeping the newest
+  `posted_at`. More than 1,000 rows for one company page correctly.
+- anon reaches none of the three tables; `authenticated` can only select
+  `companies` and `jobs`; writes and both functions are `service_role` only.
+- Source audit, all 30 boards: 0 postings rejected, 17 of 5,813 without a
+  country, 1 empty description (the posting itself is blank).
+
+Carried into later phases:
+
+- **Phase 3, embedding:** embed *after* cleanup, choosing rows by "no
+  embedding or hash changed" from the table, not from the run's `changed`
+  list. Once the cap is reached, the trimmed postings come back as new on
+  every run and are trimmed again, so embedding from `changed` would pay for
+  rows that are about to be deleted.
+- Every run rewrites `last_seen_at` on every active row, so the table carries
+  dead tuples between autovacuums (3.6 MB for 5.8k rows here). Watch
+  `db_size_mb` in `collector_runs.notes` as the board list grows.
+- **Phase 2, Ashby:** `isRemote` and `workplaceType` can disagree;
+  `workplaceType` wins, as Lever's does.
+- **Phase 4, SmartRecruiters:** one list call plus one call per posting for
+  the description; bound it per board.
+- **Phase 3, acceptance:** the SDET fixture needs QA-heavy boards in the seed.
 
 ## Open questions for the owner (before Phase 3)
 
