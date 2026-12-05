@@ -1,0 +1,55 @@
+# Seed boards for the job feed collector: one public careers board per row.
+# Every row was checked live on 2026-12-05 to return at least one posting.
+# SmartRecruiters boards over 600 postings are left out (1 + N calls per run).
+# Add more with: npm run add-companies -- <careers-url-or-slug>
+ats,slug,name
+greenhouse,figma,Figma
+greenhouse,stripe,Stripe
+greenhouse,airbnb,Airbnb
+greenhouse,databricks,Databricks
+greenhouse,cloudflare,Cloudflare
+greenhouse,coinbase,Coinbase
+greenhouse,datadog,Datadog
+greenhouse,twilio,Twilio
+greenhouse,gitlab,GitLab
+greenhouse,okta,Okta
+greenhouse,mongodb,MongoDB
+greenhouse,netskope,Netskope
+greenhouse,instacart,Instacart
+greenhouse,reddit,Reddit
+greenhouse,razorpaysoftwareprivatelimited,Razorpay
+greenhouse,groww,Groww
+greenhouse,inmobi,InMobi
+greenhouse,druva,Druva
+lever,spotify,Spotify
+lever,palantir,Palantir
+lever,cred,CRED
+lever,meesho,Meesho
+lever,paytm,Paytm
+lever,mindtickle,Mindtickle
+lever,zoox,Zoox
+lever,nium,Nium
+lever,binance,Binance
+lever,coupa,Coupa
+lever,jumpcloud,JumpCloud
+lever,outreach,Outreach
+ashby,ramp,Ramp
+ashby,notion,Notion
+ashby,linear,Linear
+ashby,supabase,Supabase
+ashby,perplexity,Perplexity
+ashby,snowflake,Snowflake
+ashby,cohere,Cohere
+ashby,sarvam,Sarvam AI
+ashby,replit,Replit
+ashby,sentry,Sentry
+ashby,clickhouse,ClickHouse
+ashby,benchling,Benchling
+smartrecruiters,Canva,Canva
+smartrecruiters,Experian,Experian
+smartrecruiters,Freshworks,Freshworks
+smartrecruiters,LinkedIn3,LinkedIn
+smartrecruiters,Ubisoft2,Ubisoft
+smartrecruiters,Wix2,Wix
+smartrecruiters,smartrecruiters,SmartRecruiters
+smartrecruiters,NielsenIQ,NielsenIQ
