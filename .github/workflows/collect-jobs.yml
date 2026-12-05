@@ -6,8 +6,9 @@
 # Optional repository variables: MAX_ACTIVE_JOBS (default 150000),
 # COLLECTOR_BUDGET_MINUTES (default 40). Unset means the default.
 #
-# Scheduled workflows only run from the default branch, so this does nothing
-# on a feature branch until it is merged; use "Run workflow" to test.
+# GitHub runs the schedule, and offers "Run workflow" (workflow_dispatch),
+# only once this file is on the default branch. Until it is merged, run the
+# collector locally instead: `npm run collect` with server/.env.
 #
 # Minutes: GitHub gives a private repository 2,000 free minutes a month. This
 # job is meant to stay under 45 minutes a run (about 1,350 a month).

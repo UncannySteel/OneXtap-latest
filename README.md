@@ -255,7 +255,8 @@ behind them are in `docs/plans/active/job-feed.md`. To switch it on:
    `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, the same values as
    `server/.env`. Optional repository variables: `MAX_ACTIVE_JOBS` (default
    150000) and `COLLECTOR_BUDGET_MINUTES` (default 40).
-3. The schedule runs from the default branch only.
+3. The schedule, and the "Run workflow" button, exist only once the workflow
+   file is on the default branch. Before that, run `npm run collect` locally.
 
 Each run records its counts, the database size and any warning in the
 `collector_runs` table. Job descriptions are never stored, only a hash.
