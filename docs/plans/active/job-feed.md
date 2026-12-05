@@ -283,23 +283,155 @@ Carried into later phases:
 - Every run rewrites `last_seen_at` on every active row, so the table carries
   dead tuples between autovacuums (3.6 MB for 5.8k rows here). Watch
   `db_size_mb` in `collector_runs.notes` as the board list grows.
-- **Phase 2, Ashby:** `isRemote` and `workplaceType` can disagree;
-  `workplaceType` wins, as Lever's does.
+- **Phase 2, Ashby:** `isRemote` and `workplaceType` can disagree (settled
+  in "Phase 2 contracts").
 - **Phase 4, SmartRecruiters:** one list call plus one call per posting for
   the description; bound it per board.
 - **Phase 3, acceptance:** the SDET fixture needs QA-heavy boards in the seed.
 
-## Open questions for the owner (before Phase 3)
+## Owner decisions (2026-12-05)
 
-1. **Where the match profile lives (D5).** (a) As the spec says: a
-   `match_profiles` row per user in Supabase. That changes rule 8 and the
-   privacy page. (b) Nothing stored: the client sends the parsed resume data
-   with each request; the server derives the profile and `match_jobs` takes
-   it as parameters; the embedding is cached on the device beside the
-   profile. Same matching, rule 8 intact.
-2. **Edge Functions or Express (D6).** `embed` has to be an Edge Function.
-   `update-match-profile`, `match-jobs` and `job-detail` could be Express
-   routes like every other route (`requireAuth`, the logger, request ids, the
-   route snapshot test), calling `embed` server to server.
-3. **"Why this match?"** reuses `POST /api/jobs/explain` and its credit rule.
-   That route takes a job from `job_listings`; it will need to accept a feed job.
+1. **Match profile (D5): stateless, unless measurement says otherwise.** The
+   client derives nothing itself: `update-match-profile` derives skills,
+   families, seniority and the embedding from the parsed resume and *returns*
+   them without storing anything; the client caches that profile on the
+   device beside the resume and sends it with each `match-jobs` request
+   (about 5 KB: a 384-float embedding plus ids). Resume text is embedded once
+   per resume change, not per search. Phase 3 measures payload and latency;
+   if sending the profile turns out heavier or slower than reading a stored
+   row, fall back to a `match_profiles` table, but only if it fits the free
+   tier. The owner will update the privacy policy in that case. Rule 8 stays
+   as it is for the stateless design.
+   Still to flag at Phase 3: resume text reaching the `embed` Edge Function is
+   a new (transient) destination, and the privacy page must say so before
+   it ships.
+2. **Edge vs Express (D6):** `embed` is a Supabase Edge Function (service
+   role only). `update-match-profile`, `match-jobs` and `job-detail` are
+   Express routes under `/api/`.
+3. **"Why this match?"** reuses `POST /api/jobs/explain`, extended to accept
+   a feed job.
+
+---
+
+## Phase 2 contracts: extraction and Ashby
+
+### Layout
+
+```
+matching/
+  config/skills.json          skills: id, label, category, synonyms (D3, data)
+  config/role_families.json   11 families: title rules, implies, generic-title fallback
+  config/seniority.json       levels, title rules, role nouns, years ladder
+  skills.js                   compileSkills(config) / extractSkills(text, compiled)
+  roles.js                    compileRoles(config, skills) / roleFamilies({ title, skills }, compiled)
+  seniority.js                compileSeniority(config) / seniorityFromTitle / jobSeniority / resumeSeniority
+  index.js                    loadMatchingConfig(dir?) (node:fs) + createExtractor(config)
+collector/sources/ashby.js    the Ashby source
+```
+
+`skills.js`, `roles.js` and `seniority.js` import nothing (no `node:`
+builtins, no packages), so a later phase can bundle them for the website.
+Only `index.js` reads files. `collector/` and, from Phase 3, `server/` import
+`matching/index.js`; nothing under `matching/` imports from `collector/`,
+`server/` or `src/`.
+
+The feed has its own dictionaries; `src/matching/lexicon.js` (the existing
+fit/rank feature's vocabulary) is untouched. Its vocabulary seeded
+`skills.json` so the two agree on names, but they are separate files with
+separate owners: the spec asks for editable JSON with synonyms.
+
+### `createExtractor(config)`
+
+```js
+const x = createExtractor(loadMatchingConfig());
+x.extractJob({ title, description_text, company: { name, slug } })
+  → { skills: string[], role_families: string[], seniority: string | null }
+x.extractResume({ titles: string[] /* most recent first */, years: number | null, text })
+  → { skills, role_families, seniority }
+x.version → `${skills.version}.${role_families.version}.${seniority.version}`
+```
+
+Never throws on odd input (non-strings give empty results). `loadMatchingConfig`
+and the `compile*` functions *do* throw, with the file and the reason, on a
+malformed config: duplicate ids, a hint naming an unknown skill, an unknown
+level, `implies` naming an unknown family.
+
+### Skills
+
+- A synonym matches case-insensitively at word boundaries: not preceded by
+  `[A-Za-z0-9_]`, not followed by `[A-Za-z0-9_+#]`. So "Java" never matches
+  inside "JavaScript", ".NET" does not match inside "ASP.NET" (that is its
+  own synonym), and "C++"/"C#" end cleanly. A space inside a synonym matches
+  any run of whitespace or hyphens ("react native" ≈ "React-Native").
+- `exact`: case-sensitive forms for words that are also English ("React",
+  "Swift", "Spark", "Rails").
+- `context`: case-sensitive one-letter-ish tokens ("Go", "R", "C") that count
+  only in programming context: (1) in a list next to a language skill
+  ("Java, Go or Rust", "Python/R"), or (2) followed by a context word ("Go
+  developer", "Go services"), or (3) after "in", "with", "using", "written
+  in" ... ("experience with Go"). The token must not be glued to
+  `[A-Za-z0-9_+#&-]` on its right, so "Go-to-market", "R&D", "C-level" never
+  count. The plain English "go" never counts.
+- Leftmost-longest: overlapping matches are not double-counted ("React
+  Native" is `react_native`, not also `react`). A synonym listed under two
+  skills ("c/c++") yields both.
+- Result: unique ids, most frequent first, then first position.
+- A company's own product is not a skill of its postings: `extractJob` drops
+  a skill when the company's name or slug, folded to `[a-z0-9]`, equals one
+  of that skill's synonyms folded the same way (every Datadog posting says
+  "Datadog"; requiring it would mark every candidate down).
+- Budget: ≤ 1 ms per posting on average over the live fixtures.
+
+### Role families
+
+Title only, normalized (lowercase, accents removed, `- – — _ / | , : ; ( ) [ ]`
+→ space). Each family has `title_include` and `title_exclude` phrases
+(word-bounded); a family is assigned when an include matches and no exclude
+does. `implies` adds families (fullstack → backend, frontend), so a backend
+profile also sees full-stack jobs. If no family matched and the title is a
+generic engineering title (`generic_titles`, none of `generic_exclude`),
+families come from the posting's skills (`skill_hints`, at least
+`min_hint_skills` hits, at most `max_hint_families`), else `generic_default`.
+Non-engineering titles get no family and are never matched (spec §7 step 1).
+
+### Seniority
+
+Levels (fixed by `jobs_seniority_check`): intern, junior, mid, senior, staff,
+principal, manager. Role nouns ("product manager", "program manager", ...)
+are removed from the title first so they do not read as the manager level.
+Then rules in order: intern → manager → principal → staff (staff, lead) →
+senior (senior, sr) → level suffix after a role noun ("Engineer II", "SDE-2",
+"SDE 3") → junior (junior, jr, associate, graduate, new grad, ...).
+`jobSeniority(title)` falls back to `default` (`"mid"`, spec §6; set it to
+`null` to treat no-signal titles as unknown). `resumeSeniority` uses the
+most recent title, then the years ladder (0–1 junior, 2–4 mid, 5–8 senior,
+9+ staff), then `default`.
+
+### Ashby source
+
+`GET https://api.ashbyhq.com/posting-api/job-board/{slug}` (without
+`includeCompensation`: pay is out of scope in v1 and is a third of the
+payload). Envelope `{ jobs: [...] }`; an unknown slug is 404 → `not_found`.
+
+- Skip `isListed === false`.
+- `title` trimmed (121 of 1,529 live titles start with a space).
+- `apply_url`: `applyUrl`, else `jobUrl`.
+- `location_raw`: `location` plus every `secondaryLocations[].location`,
+  unique, joined with ` • `.
+- Countries: `addressCountry` is a *name* ("USA", "United States"), and
+  `parseLocation` takes only ISO codes as hints, so the address countries are
+  appended to the text parsed (not to `location_raw`).
+- `remote_type`: `isRemote` is ignored (live: true on 592 Hybrid postings).
+  Remote when `workplaceType` is Remote or any listed location says remote
+  ("Remote (Canada)"); else `workplaceType`; else the text.
+- `posted_at`: `publishedAt`. Description: `descriptionPlain` (tidied), else
+  `descriptionHtml`.
+
+### Collector wiring
+
+`runCollector({ ..., extract })` passes `extract` to `syncCompany`, which calls
+`extract(job, company)` for each normalized posting and adds
+`role_families`, `seniority` and `skills` to every upserted row (every row,
+every run, so a dictionary edit applies on the next run). A throw from
+`extract` gives empty values for that posting, never a failed board. Without
+`extract`: `[]`, `null`, `[]`.

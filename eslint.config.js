@@ -82,13 +82,14 @@ export default [
     },
   },
 
-  // Node: the backend, the Vercel function, the job-feed collector, unit
-  // tests, scripts and configs.
+  // Node: the backend, the Vercel function, the job-feed collector and its
+  // matching code, unit tests, scripts and configs.
   {
     files: [
       'server/**/*.js',
       'api/**/*.js',
       'collector/**/*.js',
+      'matching/**/*.js',
       'test/**/*.{js,mjs}',
       'scripts/**/*.{js,mjs}',
       '*.config.js',

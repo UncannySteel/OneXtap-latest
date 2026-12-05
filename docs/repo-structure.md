@@ -200,8 +200,11 @@ the Vercel project needs no change.
 │   ├── location.js html.js detect.js seed.js
 │   ├── add-companies.js       #   CLI: careers URL or slug → companies
 │   └── companies.seed.csv     #   ats,slug,name — the boards polled
-├── matching/config/           # Job feed dictionaries, data only (JSON, versioned).
-│                              #   Not src/matching/, which is the matcher's code
+├── matching/                  # Job feed extraction (not src/matching/, the fit/rank matcher)
+│   ├── config/                #   dictionaries, data only (JSON, versioned): locations,
+│   │                          #   skills, role_families, seniority
+│   ├── skills.js roles.js seniority.js  # pure: import nothing at all
+│   └── index.js               #   loads config/ with node:fs; createExtractor()
 ├── .github/workflows/
 │   └── collect-jobs.yml       # The collector's daily run (21:30 UTC) + manual dispatch
 ├── api/index.js               # Vercel serverless entry: re-exports the Express app
@@ -285,8 +288,10 @@ THE TWO CROSS-BOUNDARY IMPORTS INTO THE SERVER:
   server/lib/generationSpend.js ──► src/coverLetterCredits.js   (no deps)
 
 collector/run.js, collector/add-companies.js ──► server/{load-env,logger,supabase}.js
-collector/**  ──► matching/config/*.json   (read with node:fs, never imported)
+collector/**  ──► matching/index.js, matching/config/*.json (read with node:fs, never imported)
                   nothing else outside collector/; nothing imports collector/
+matching/index.js ──► matching/{skills,roles,seniority}.js ──► nothing
+                  nothing under matching/ imports collector/, server/ or src/
 
 extension/background.js   — imports only extension/logger.js and extension/messages/**
                             (which import only extension/profileSync.js, and, for
@@ -461,6 +466,7 @@ public/content.js         — standalone. Imports nothing at all.
 | A company for the job feed | `npm run add-companies -- <careers-url-or-slug>`, or a row in `collector/companies.seed.csv` |
 | A new ATS for the job feed | a file in `collector/sources/` + one line in its `index.js`, and the `ats` checks in a new migration |
 | Countries, cities, remote words for the feed | `matching/config/locations.json` (bump `version`) |
+| Skills, role families, seniority words for the feed | `matching/config/{skills,role_families,seniority}.json` (bump `version`; levels are fixed by `jobs_seniority_check`) |
 | Ranking behaviour — batch size, the gate, reformulation | `server/jobs/graph.js` |
 | Prompt wording | `server/jobs/prompts/*.md` — **and bump its version in `index.js`** |
 | What gets traced | `server/observability/opik.js` |
