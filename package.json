@@ -12,6 +12,8 @@
     "server": "npm start --prefix server",
     "server:dev": "npm run dev --prefix server",
     "server:install": "npm install --prefix server",
+    "collect": "node collector/run.js",
+    "add-companies": "node collector/add-companies.js",
     "test": "node --test \"test/**/*.test.js\"",
     "evals": "node --test \"test/evals/**/*.test.js\"",
     "lint": "eslint .",
