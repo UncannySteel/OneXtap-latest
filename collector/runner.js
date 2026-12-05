@@ -39,6 +39,7 @@ export async function runCollector({
   maxActive = 150_000,
   inactiveDays = 7,
   concurrency = 8,
+  extract,
 }) {
   const stats = {
     companies_total: 0,
@@ -84,7 +85,7 @@ export async function runCollector({
         try {
           const source = sources[company.ats];
           const result = await source.fetchBoard(http, company.slug);
-          outcome = await syncCompany({ db, company, source, result, runIso, log });
+          outcome = await syncCompany({ db, company, source, result, runIso, log, extract });
           if (outcome.status === 'failed') {
             log.warn('board failed', {
               ats: company.ats,

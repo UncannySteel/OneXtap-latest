@@ -195,3 +195,29 @@ test('exit code is 1 when seedCompanies or finishRun throws', async () => {
   fin.addCompany({ ats: 'greenhouse', slug: 'a' });
   assert.equal((await run(fin, { greenhouse: makeSource('greenhouse') })).exitCode, 1);
 });
+
+test('extract is passed to syncCompany for every company and lands on the rows', async () => {
+  const db = createFakeDb();
+  db.addCompany({ ats: 'greenhouse', slug: 'a' });
+  db.addCompany({ ats: 'lever', slug: 'b' });
+  const seen = [];
+  const extract = (job, company) => {
+    seen.push([company.slug, job.title]);
+    return { skills: ['sql'], role_families: ['data'], seniority: 'mid' };
+  };
+  const { exitCode } = await run(db, { greenhouse: makeSource('greenhouse'), lever: makeSource('lever') }, { extract });
+  assert.equal(exitCode, 0);
+  assert.deepEqual(seen.sort(), [['a', 'job a-1'], ['b', 'job b-1']]);
+  assert.equal(db.jobs.length, 2);
+  for (const job of db.jobs) {
+    assert.deepEqual([job.skills, job.role_families, job.seniority], [['sql'], ['data'], 'mid']);
+  }
+});
+
+test('without extract the run still works and rows get empty extraction values', async () => {
+  const db = createFakeDb();
+  db.addCompany({ ats: 'greenhouse', slug: 'a' });
+  const { exitCode } = await run(db, { greenhouse: makeSource('greenhouse') });
+  assert.equal(exitCode, 0);
+  assert.deepEqual([db.jobs[0].skills, db.jobs[0].role_families, db.jobs[0].seniority], [[], [], null]);
+});

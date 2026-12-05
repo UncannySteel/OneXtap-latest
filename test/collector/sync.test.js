@@ -31,7 +31,7 @@ function setup(opts = {}) {
   const db = createFakeDb(opts.db);
   const company = db.addCompany({ ats: 'greenhouse', slug: 'acme', ...opts.company });
   const log = createFakeLog();
-  const run = (result) => syncCompany({ db, company: { ...company }, source, result, runIso: RUN, log });
+  const run = (result, extract) => syncCompany({ db, company: { ...company }, source, result, runIso: RUN, log, extract });
   return { db, company, log, run };
 }
 
@@ -223,6 +223,7 @@ test('upserted rows have exactly the specified keys and never carry the descript
   const keys = [
     'company_id', 'ats', 'external_id', 'title', 'location_raw', 'countries', 'remote_type',
     'apply_url', 'posted_at', 'content_hash', 'is_active', 'last_seen_at',
+    'role_families', 'seniority', 'skills',
   ].sort();
   assert.equal(rows.length, 2);
   for (const row of rows) {
@@ -234,4 +235,91 @@ test('upserted rows have exactly the specified keys and never carry the descript
     assert.ok(!JSON.stringify(row).includes('"D"'), 'description text must not be sent');
   }
   assert.equal(rows[1].location_raw, null);
+});
+
+// ------------------------------------------------------------ extraction
+
+const EMPTY = { skills: [], role_families: [], seniority: null };
+const pick = (row) => ({ skills: row.skills, role_families: row.role_families, seniority: row.seniority });
+
+test('extract(job, company) results land on every upserted row', async () => {
+  const { db, company, run } = setup();
+  const calls = [];
+  const extract = (job, co) => {
+    calls.push([job.external_id, job.description_text, co.id]);
+    return { skills: [`s${job.external_id}`], role_families: ['backend'], seniority: job.external_id === '1' ? 'senior' : null };
+  };
+  const out = await run(ok([{ id: 1, desc: 'text one' }, { id: 2 }]), extract);
+  assert.equal(out.status, 'ok');
+  assert.deepEqual(calls, [['1', 'text one', company.id], ['2', 'D', company.id]]);
+  const rows = db.upserts.flat();
+  assert.deepEqual(pick(rows[0]), { skills: ['s1'], role_families: ['backend'], seniority: 'senior' });
+  assert.deepEqual(pick(rows[1]), { skills: ['s2'], role_families: ['backend'], seniority: null });
+  assert.deepEqual(Object.keys(rows[0]).sort(), Object.keys(rows[1]).sort());
+});
+
+test('extraction does not change the content hash or the changed list', async () => {
+  const a = setup();
+  const b = setup();
+  const posting = { id: 1 };
+  const outA = await a.run(ok([posting]));
+  const outB = await b.run(ok([posting]), () => ({ skills: ['x'], role_families: ['y'], seniority: 'mid' }));
+  assert.deepEqual(outA.changed, outB.changed);
+  assert.equal(a.db.upserts[0][0].content_hash, b.db.upserts[0][0].content_hash);
+  assert.equal(b.db.upserts[0][0].content_hash, hashOf(posting));
+});
+
+test('extraction is re-applied on unchanged postings every run', async () => {
+  const { db, company, run } = setup();
+  await run(ok([{ id: 1 }]), () => ({ skills: ['a'], role_families: [], seniority: null }));
+  const out = await run(ok([{ id: 1 }]), () => ({ skills: ['b'], role_families: ['x'], seniority: 'junior' }));
+  assert.equal(out.jobsUnchanged, 1);
+  assert.deepEqual(db.jobs.find((j) => j.company_id === company.id).skills, ['b']);
+  assert.equal(db.jobs[0].seniority, 'junior');
+});
+
+test('an extract that throws gives empty values for that posting only, and one warning per board', async () => {
+  const { db, log, run } = setup();
+  const extract = (job) => {
+    if (job.external_id !== '2') throw new Error(`boom ${job.external_id}`);
+    return { skills: ['ok'], role_families: ['f'], seniority: 'staff' };
+  };
+  const out = await run(ok([{ id: 1 }, { id: 2 }, { id: 3 }]), extract);
+  assert.equal(out.status, 'ok');
+  assert.equal(out.jobsNew, 3);
+  const rows = db.upserts.flat();
+  assert.deepEqual(pick(rows[0]), EMPTY);
+  assert.deepEqual(pick(rows[1]), { skills: ['ok'], role_families: ['f'], seniority: 'staff' });
+  assert.deepEqual(pick(rows[2]), EMPTY);
+  const warns = log.entries.filter((e) => e.level === 'warn');
+  assert.equal(warns.length, 1);
+  assert.deepEqual([warns[0].fields.ats, warns[0].fields.slug, warns[0].fields.count], ['greenhouse', 'acme', 2]);
+  assert.equal(log.entries.filter((e) => e.level === 'error').length, 0);
+});
+
+test('extract returning junk gives empty values and no warning', async () => {
+  const junk = [
+    undefined, null, 'x', 5, [], {},
+    { skills: 'a', role_families: [], seniority: null },
+    { skills: [], role_families: [1], seniority: null },
+    { skills: [], role_families: [], seniority: 3 },
+    { skills: [], role_families: [] },
+  ];
+  for (const value of junk) {
+    const { db, log, run } = setup();
+    const out = await run(ok([{ id: 1 }]), () => value);
+    assert.equal(out.status, 'ok');
+    assert.deepEqual(pick(db.upserts[0][0]), EMPTY, JSON.stringify(value));
+    assert.equal(log.entries.length, 0);
+  }
+  const { db, run } = setup();
+  await run(ok([{ id: 1 }]), 'not a function');
+  assert.deepEqual(pick(db.upserts[0][0]), EMPTY);
+});
+
+test('without extract every row carries empty skills, families and seniority', async () => {
+  const { db, run } = setup();
+  await run(ok([{ id: 1 }, { id: 2 }]));
+  for (const row of db.upserts.flat()) assert.deepEqual(pick(row), EMPTY);
+  assert.notEqual(db.upserts[0][0].skills, db.upserts[0][1].skills, 'rows do not share one array');
 });

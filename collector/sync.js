@@ -33,7 +33,29 @@ function empty(status, reason) {
   };
 }
 
-export async function syncCompany({ db, company, source, result, runIso, log }) {
+const NO_EXTRACTION = () => ({ skills: [], role_families: [], seniority: null });
+
+const isStringArray = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+// extract(job, company) -> { skills, role_families, seniority }. Anything
+// else, a throw, or no extractor gives empty values for that posting; a bad
+// extractor never fails a board. Returns { value, threw }.
+function extraction(extract, job, company) {
+  if (typeof extract !== 'function') return { value: NO_EXTRACTION(), threw: false };
+  try {
+    const r = extract(job, company);
+    const valid = r && typeof r === 'object'
+      && isStringArray(r.skills)
+      && isStringArray(r.role_families)
+      && (r.seniority === null || typeof r.seniority === 'string');
+    if (!valid) return { value: NO_EXTRACTION(), threw: false };
+    return { value: { skills: [...r.skills], role_families: [...r.role_families], seniority: r.seniority }, threw: false };
+  } catch {
+    return { value: NO_EXTRACTION(), threw: true };
+  }
+}
+
+export async function syncCompany({ db, company, source, result, runIso, log, extract }) {
   if (!result.ok) {
     const failures = company.consecutive_failures + 1;
     try {
@@ -81,6 +103,7 @@ export async function syncCompany({ db, company, source, result, runIso, log }) 
     );
 
     const rows = [];
+    let extractThrows = 0;
     for (const job of jobs.values()) {
       const hash = contentHash(job);
       const before = existing.get(job.external_id);
@@ -93,9 +116,13 @@ export async function syncCompany({ db, company, source, result, runIso, log }) 
       } else {
         out.jobsUnchanged += 1;
       }
+      const { value: extracted, threw } = extraction(extract, job, company);
+      if (threw) extractThrows += 1;
       // Identical keys on every row: PostgREST bulk upserts need them. No
-      // description_text (never stored); id, first_seen_at, role_families,
-      // seniority and skills are left to the column defaults / existing values.
+      // description_text (never stored); id and first_seen_at are left to the
+      // column defaults / existing values. role_families, seniority and
+      // skills are written on every row of every run, so a dictionary edit
+      // applies on the next run.
       rows.push({
         company_id: company.id,
         ats: company.ats,
@@ -109,7 +136,13 @@ export async function syncCompany({ db, company, source, result, runIso, log }) 
         content_hash: hash,
         is_active: true,
         last_seen_at: runIso,
+        role_families: extracted.role_families,
+        seniority: extracted.seniority,
+        skills: extracted.skills,
       });
+    }
+    if (extractThrows > 0) {
+      log?.warn('extract threw for some postings', { ats: company.ats, slug: company.slug, count: extractThrows });
     }
 
     if (rows.length > 0) await db.upsertJobs(rows);
