@@ -190,6 +190,20 @@ the Vercel project needs no change.
 │                              #   application types' e2e override; make-icons.mjs
 │                              #   (every icon PNG from one SVG); smoke-prod.mjs;
 │                              #   one-off data repairs (backfills)
+├── collector/                 # Job feed collector (docs/plans/active/job-feed.md):
+│   │                          #   GitHub Actions, daily; writes companies/jobs
+│   ├── run.js runner.js       #   entry (env, wiring) · one run, all injected
+│   ├── sources/               #   one per ATS: fetchBoard + normalize
+│   ├── http.js                #   polite client: UA, 2/host, retries, 404 memo
+│   ├── sync.js                #   per-company diff; never deactivates on a failed fetch
+│   ├── db.js                  #   the only file that talks to Supabase
+│   ├── location.js html.js detect.js seed.js
+│   ├── add-companies.js       #   CLI: careers URL or slug → companies
+│   └── companies.seed.csv     #   ats,slug,name — the boards polled
+├── matching/config/           # Job feed dictionaries, data only (JSON, versioned).
+│                              #   Not src/matching/, which is the matcher's code
+├── .github/workflows/
+│   └── collect-jobs.yml       # The collector's daily run (21:30 UTC) + manual dispatch
 ├── api/index.js               # Vercel serverless entry: re-exports the Express app
 ├── supabase/
 │   ├── schema.sql             # Tables, RLS policies, sign-up trigger
@@ -269,6 +283,10 @@ THE TWO CROSS-BOUNDARY IMPORTS INTO THE SERVER:
   server/jobs/normalizeListing.js ─┘
 
   server/lib/generationSpend.js ──► src/coverLetterCredits.js   (no deps)
+
+collector/run.js, collector/add-companies.js ──► server/{load-env,logger,supabase}.js
+collector/**  ──► matching/config/*.json   (read with node:fs, never imported)
+                  nothing else outside collector/; nothing imports collector/
 
 extension/background.js   — imports only extension/logger.js and extension/messages/**
                             (which import only extension/profileSync.js, and, for
@@ -440,6 +458,9 @@ public/content.js         — standalone. Imports nothing at all.
 | Keyword extraction, scoring, the skill lexicon | `src/matching/` — shared by client *and* server, so rule 10 applies |
 | Resume claim grounding (`corpusRef`) | `src/corpus.js` |
 | A new job board | a file in `server/jobs/adapters/` + one line in its `index.js` |
+| A company for the job feed | `npm run add-companies -- <careers-url-or-slug>`, or a row in `collector/companies.seed.csv` |
+| A new ATS for the job feed | a file in `collector/sources/` + one line in its `index.js`, and the `ats` checks in a new migration |
+| Countries, cities, remote words for the feed | `matching/config/locations.json` (bump `version`) |
 | Ranking behaviour — batch size, the gate, reformulation | `server/jobs/graph.js` |
 | Prompt wording | `server/jobs/prompts/*.md` — **and bump its version in `index.js`** |
 | What gets traced | `server/observability/opik.js` |

@@ -102,8 +102,12 @@ browser. Say so plainly when you have not.
   `extension/messages/`. Every key written to `chrome.storage.local` is in
   `src/localKeys.js`. An unpacked build is reached only through
   `?extensionId=`: open the dashboard from its popup.
-- In Supabase only `job_listings` (and its cursor, `job_ingest_state`) is
-  not keyed to a user; no table holds profile data (rule 8).
+- In Supabase only `job_listings` (and its cursor, `job_ingest_state`) and
+  the job feed's `companies`, `jobs`, `collector_runs` are not keyed to a
+  user; no table holds profile data (rule 8).
+- Job feed (`docs/plans/active/job-feed.md`): `collector/` runs from GitHub
+  Actions, not Vercel; its dictionaries are `matching/config/*.json`, not
+  `src/matching/`.
 - `supabase/schema.sql` is for bootstrapping a fresh project only (it drops
   and recreates `on_auth_user_created`); an existing one gets the numbered
   files in `supabase/migrations/`, by hand in the SQL Editor. That folder's

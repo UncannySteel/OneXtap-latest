@@ -78,6 +78,8 @@ Credits are server-managed and never adjusted client-side.
 ├── web/                # The website (plain JS): landing page, dashboard, e2e tests
 ├── server/             # Express API (own package.json): app.js, routes/, lib/, prompts/
 ├── api/index.js        # Vercel serverless entry — re-exports the Express app
+├── collector/          # Job feed collector (GitHub Actions, daily): ATS boards → companies/jobs
+├── matching/config/    # The job feed's dictionaries (JSON, data only)
 ├── supabase/           # schema.sql + hand-applied migrations
 ├── scripts/            # build-release.mjs, smoke-prod.mjs, data backfills
 ├── test/               # npm test (node --test); test/rules/ holds CLAUDE.md's testable rules
@@ -235,7 +237,28 @@ npm run test:e2e         # Website e2e (Playwright), against stubs
 npm run test:e2e:extension  # The extension loaded in Chromium, against stubs
 npm run evals            # Model-quality evals (opt-in; some spend real requests)
 node scripts/smoke-prod.mjs <origin>  # After a deploy: GET-only smoke checks
+npm run collect          # One job feed collector run (needs server/.env's Supabase keys)
+npm run add-companies -- <careers-url-or-slug>  # Add a board to the feed (--dry-run: check only)
 ```
+
+### Job feed collector
+
+`collector/` reads public Greenhouse and Lever boards (Ashby and
+SmartRecruiters come in later phases) into the `companies` and `jobs`
+tables, once a day from `.github/workflows/collect-jobs.yml` (21:30 UTC, or
+run it by hand from the Actions tab). The plan, its phases and the decisions
+behind them are in `docs/plans/active/job-feed.md`. To switch it on:
+
+1. Apply `supabase/migrations/010_job_feed.sql` (and record it in
+   `supabase/migrations/README.md`).
+2. Add two repository secrets (Settings → Secrets and variables → Actions):
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, the same values as
+   `server/.env`. Optional repository variables: `MAX_ACTIVE_JOBS` (default
+   150000) and `COLLECTOR_BUDGET_MINUTES` (default 40).
+3. The schedule runs from the default branch only.
+
+Each run records its counts, the database size and any warning in the
+`collector_runs` table. Job descriptions are never stored, only a hash.
 
 `npm run build:release` refuses unless `.env` holds production's addresses
 (pass or fail per variable, never a value), builds `dist-release/` with a
@@ -259,7 +282,13 @@ serves the Express app as a serverless function.
   credit rules and charging, server modules (jobs pipeline, logger, cron
   auth), every route through a harness that serves the real app with dummy
   env and no network (`test/server/harness.js`), the extension's worker and
-  messages, and the `CLAUDE.md` rules a test can hold (`test/rules/`).
+  messages, the `CLAUDE.md` rules a test can hold (`test/rules/`), and the
+  job feed collector against saved live ATS responses
+  (`test/collector/`, `test/fixtures/ats/`). With `ONEXTAP_PG_URL` set to a
+  local Supabase Postgres (`docker run -p 54322:5432 -e
+  POSTGRES_PASSWORD=postgres supabase/postgres:15.8.1.085`), it also applies
+  migration 010 there and checks its RLS and grants; it refuses any host but
+  localhost.
 - `npm run test:e2e` — the landing page and its company pages, and the
   dashboard's cover-letter credits, in Chromium (desktop and phone) and
   WebKit. Sign-in, the feedback form and the API are answered by
