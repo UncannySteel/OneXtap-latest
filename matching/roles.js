@@ -64,8 +64,13 @@ export function compileRoles(config, skillsCompiled) {
     if (!/^[a-z][a-z0-9_]*$/.test(id)) fail(`family id "${id}" must be snake_case`);
     if (!isObject(f)) fail(`family "${id}" must be an object`);
     if (typeof f.label !== 'string' || !f.label.trim()) fail(`family "${id}" needs a label`);
+    if (typeof f.target_title !== 'string' || !f.target_title.trim() || f.target_title.trim().length > 80) {
+      fail(`family "${id}" needs a target_title: a non-empty string of at most 80 characters`);
+    }
     families.set(id, {
       id,
+      label: f.label.trim(),
+      targetTitle: f.target_title.trim(),
       include: phraseList(f.title_include, `family "${id}" title_include`, { required: true }),
       exclude: phraseList(f.title_exclude ?? [], `family "${id}" title_exclude`),
       implies: f.implies ?? [],
@@ -101,9 +106,17 @@ export function compileRoles(config, skillsCompiled) {
     if (!families.has(f)) fail(`generic_default names unknown family "${f}"`);
   }
 
+  // In config order (the compiled map is sorted by id): the role picker's list.
+  const picker = Object.keys(config.families).map((id) => ({
+    id,
+    label: families.get(id).label,
+    target_title: families.get(id).targetTitle,
+  }));
+
   return {
     version: config.version,
     families,
+    picker,
     genericTitles,
     genericExclude,
     excludeAll,

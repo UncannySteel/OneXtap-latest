@@ -166,6 +166,9 @@ export function createExtractor(config) {
     extractResume,
     version,
     labels,
+    // The role picker's families in config order. Role families are in neither
+    // the job text nor the embedding key.
+    families: compiled.roles.picker.map((f) => ({ ...f })),
     embeddingVersion,
     embeddingKey: (contentHash) => `${contentHash}:${embeddingVersion}`,
     jobEmbeddingText(job, extracted) {

@@ -265,3 +265,12 @@ test('performance: extractJob averages well under 1 ms per fixture posting', () 
   const avg = (performance.now() - start) / (rounds * jobs.length);
   assert.ok(avg < 3, `average ${avg.toFixed(3)} ms per posting (budget 1 ms; test allows 3 for slow CI)`);
 });
+
+test('createExtractor exposes the role picker families in config order, with their target titles', () => {
+  assert.deepEqual(x.families.map((f) => f.id), FAMILIES);
+  for (const f of x.families) {
+    assert.deepEqual(Object.keys(f), ['id', 'label', 'target_title']);
+    assert.equal(f.label, config.role_families.families[f.id].label);
+    assert.equal(f.target_title, config.role_families.families[f.id].target_title);
+  }
+});

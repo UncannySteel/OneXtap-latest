@@ -13,6 +13,8 @@ import { startTrace, flushTracing, SpanType } from '../observability/opik.js';
 import { clientErrorMessage } from '../lib/errors.js';
 import { chargeOneCredit, refundOneCredit } from '../lib/credits.js';
 import { jobsLog } from '../lib/jobRoutes.js';
+import { feedJobDetails, UUID_RE } from '../lib/feedJobDetail.js';
+import { htmlToText } from '../../collector/html.js';
 
 const router = express.Router();
 
@@ -148,6 +150,28 @@ router.post('/api/jobs/explain', requireAuth, async (req, res) => {
     const corpus = Array.isArray(body.corpus) ? body.corpus : [];
     const resumeProfile = buildResumeProfile(body.resumeProfile || {});
 
+    // A feed job's description is read live from the employer's board BEFORE
+    // anything is spent or the model is touched (and before getGroq(), so the
+    // order is simply: validate, read the description, then Groq key, spend,
+    // model). Nothing but a 200 from the detail service goes on to charge.
+    let feedDescription = null;
+    if (job.feedJobId !== undefined && job.feedJobId !== null) {
+      const feedId = typeof job.feedJobId === 'string' ? job.feedJobId : '';
+      if (!UUID_RE.test(feedId)) return res.status(400).json({ error: 'Invalid job id' });
+      let detail;
+      try {
+        detail = await feedJobDetails().getDetail(feedId.toLowerCase());
+      } catch (detailError) {
+        jobsLog.warn('explain feed job detail threw', { errName: detailError?.name });
+        detail = null;
+      }
+      if (detail?.status === 410 || detail?.status === 404) return res.status(detail.status).json(detail.body);
+      if (detail?.status !== 200) {
+        return res.status(502).json({ error: 'The employer’s job board did not answer. Try again shortly.' });
+      }
+      feedDescription = htmlToText(String(detail.body?.html ?? ''));
+    }
+
     // Before the spend: a server with no Groq key fails without charging.
     getGroq();
     const callModel = createGroqModelCaller();
@@ -177,7 +201,10 @@ router.post('/api/jobs/explain', requireAuth, async (req, res) => {
     // pulled out of the pool.
     const jobRowId = job.jobId || job.job_id || job.id || null;
     let fullDescription = '';
-    if (jobRowId) {
+    if (feedDescription !== null) {
+      fullDescription = feedDescription;
+      job.descriptionQuality = 'full';
+    } else if (jobRowId) {
       try {
         const { data: row, error: rowError } = await supabaseAdmin
           .from('job_listings')

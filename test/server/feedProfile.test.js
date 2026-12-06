@@ -3,12 +3,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { createFeedProfileService, readFeedFilters, FeedInputError, FeedEmbedError, LIMITS } from '../../server/lib/feedProfile.js';
+import { createFeedProfileService, readFeedFilters, FeedInputError, FeedEmbedError, LIMITS, MAX_ROLES } from '../../server/lib/feedProfile.js';
 
 const LEVELS = ['intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'manager'];
 const SCORING = { min_score: 50, max_page_size: 50, levels: LEVELS };
 
-function setup({ extracted, embed } = {}) {
+const FAMILY_LIST = [
+  { id: 'backend', label: 'Backend', target_title: 'Backend Software Engineer' },
+  { id: 'sdet_qa', label: 'SDET / QA', target_title: 'QA Automation Engineer / SDET' },
+  { id: 'data', label: 'Data', target_title: 'Data Engineer' },
+  { id: 'security', label: 'Security', target_title: 'Security Engineer' },
+];
+
+function setup({ extracted, embed, families = ['backend', 'sdet_qa', 'data'] } = {}) {
   const seen = { extract: [], texts: [], embed: [] };
   const extractor = {
     labels: new Map([['java', 'Java'], ['python', 'Python'], ['sql', 'SQL'], ['selenium', 'Selenium']]),
@@ -26,7 +33,7 @@ function setup({ extracted, embed } = {}) {
   const service = createFeedProfileService({
     extractor,
     scoring: SCORING,
-    families: ['backend', 'sdet_qa', 'data'],
+    families,
     embed: embed ?? (async (texts) => (seen.embed.push(texts), texts.map(() => vector(1)))),
   });
   return { service, seen, vector };
@@ -46,7 +53,7 @@ const RESUME = {
 test('buildProfile: skills from the extractor over cvText, embedding rounded to 5 decimals, version from the extractor', async () => {
   const { service, seen } = setup();
   const profile = await service.buildProfile({ resume: RESUME });
-  assert.deepEqual(Object.keys(profile).sort(), ['countries', 'embedding', 'remote_ok', 'role_families', 'seniority', 'skills', 'version']);
+  assert.deepEqual(Object.keys(profile).sort(), ['countries', 'embedding', 'remote_ok', 'role_families', 'role_source', 'seniority', 'skills', 'version']);
   assert.equal(profile.version, '1.2.3.1:gte-small');
   assert.deepEqual(profile.skills, ['java', 'sql']);
   assert.deepEqual(profile.role_families, ['backend']);
@@ -268,4 +275,56 @@ test('readFilters: min_score 50..100, remote_only boolean, countries ISO-2 <= 50
 test('the service refuses to be built without its parts', () => {
   assert.throws(() => createFeedProfileService({}), TypeError);
   assert.throws(() => createFeedProfileService({ extractor: { extractResume() {} }, scoring: SCORING }), TypeError);
+});
+
+// ------------------------------------------------------------ chosen roles
+
+test('chosen roles: the families are exactly the choice, and the text leads with their target titles in the user order', async () => {
+  const { service, seen } = setup({ families: FAMILY_LIST });
+  const profile = await service.buildProfile({ resume: RESUME, edits: { role_families: ['sdet_qa', 'nope', 'backend'] } });
+  assert.deepEqual(profile.role_families, ['backend', 'sdet_qa']);
+  assert.equal(profile.role_source, 'chosen');
+  const [{ resume, ex }] = seen.texts;
+  assert.deepEqual(resume.titles, ['QA Automation Engineer / SDET', 'Backend Software Engineer']);
+  assert.equal(seen.embed[0][0], 'QA Automation Engineer / SDET / Backend Software Engineer. Seniority: senior. Skills: java, sql.');
+  assert.deepEqual(ex.role_families, ['backend', 'sdet_qa']);
+  assert.equal(resume.summary, RESUME.summary, 'the rest of the text is unchanged');
+});
+
+test('chosen roles: the families may be a Map id -> target title', async () => {
+  const { service, seen } = setup({ families: new Map([['backend', 'Backend Software Engineer'], ['data', { target_title: 'Data Engineer' }]]) });
+  await service.buildProfile({ resume: RESUME, edits: { role_families: ['data'] } });
+  assert.deepEqual(seen.texts[0].resume.titles, ['Data Engineer']);
+});
+
+test('role_source is resume when nothing known was chosen, and the resume titles stay', async () => {
+  const { service, seen } = setup({ families: FAMILY_LIST });
+  for (const edits of [undefined, { role_families: [] }, { role_families: ['nope'] }]) {
+    const profile = await service.buildProfile({ resume: RESUME, edits });
+    assert.equal(profile.role_source, 'resume');
+    assert.deepEqual(profile.role_families, ['backend']);
+  }
+  assert.ok(seen.texts.every((t) => t.resume.titles.join('|') === 'Senior Backend Engineer|Engineer'));
+});
+
+test('more than three roles is a FeedInputError and nothing is embedded', async () => {
+  assert.equal(MAX_ROLES, 3);
+  const { service, seen } = setup({ families: FAMILY_LIST });
+  const four = ['backend', 'sdet_qa', 'data', 'security'];
+  await assert.rejects(service.buildProfile({ resume: RESUME, edits: { role_families: four } }), (err) => {
+    assert.ok(err instanceof FeedInputError);
+    assert.equal(err.message, 'Choose at most 3 roles');
+    return true;
+  });
+  assert.equal(seen.embed.length, 0);
+  const three = await service.buildProfile({ resume: RESUME, edits: { role_families: four.slice(0, 3) } });
+  assert.equal(three.role_families.length, 3);
+});
+
+test('validateProfile ignores role_source and does not echo it', () => {
+  const { service } = setup({ families: FAMILY_LIST });
+  const raw = Array.from({ length: 384 }, (_, i) => (i % 5) + 1);
+  const res = service.validateProfile({ version: 'v', skills: ['java'], role_families: ['backend'], role_source: 'chosen', seniority: 'mid', countries: [], remote_ok: true, embedding: raw });
+  assert.equal(res.ok, true);
+  assert.equal('role_source' in res.profile, false);
 });

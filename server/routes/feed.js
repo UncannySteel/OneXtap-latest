@@ -21,26 +21,26 @@
  * update-match-profile reads a body of up to 300 kb; the parser for that path
  * is mounted in server/app.js ahead of the global 100 kb one.
  */
+import { readFileSync } from 'node:fs';
 import express from 'express';
 import { supabaseAdmin, requireAuth } from '../supabase.js';
 import { log } from '../logger.js';
 import { createExtractor, loadMatchingConfig } from '../../matching/index.js';
 import { compileScoring, rpcParams } from '../../matching/scoring.js';
 import { createHttpClient } from '../../collector/http.js';
-import { fetchPosting as greenhouseFetch, postingHtml as greenhouseHtml } from '../../collector/sources/greenhouse.js';
-import { fetchPosting as leverFetch, postingHtml as leverHtml } from '../../collector/sources/lever.js';
-import { fetchPosting as ashbyFetch, postingHtml as ashbyHtml } from '../../collector/sources/ashby.js';
 import { createEmbedClient, resolveEmbedConfig, EmbedError } from '../lib/embedClient.js';
 import { createFeedProfileService, FeedInputError, FeedEmbedError } from '../lib/feedProfile.js';
 import { createJobDetailService, createJobDetailDb } from '../lib/jobDetail.js';
+import { FEED_SOURCES } from '../lib/feedSources.js';
+import { feedJobDetails, setFeedJobDetailsForTest, UUID_RE } from '../lib/feedJobDetail.js';
+import { MAX_ROLES } from '../lib/feedProfile.js';
 
 const router = express.Router();
 const feedLog = log.child('feed');
 
 const HOUR_MS = 3_600_000;
-export const LIMITS_PER_HOUR = Object.freeze({ profile: 30, match: 600, detail: 300 });
+export const LIMITS_PER_HOUR = Object.freeze({ profile: 30, match: 600, detail: 300, vocabulary: 120 });
 const DEFAULT_PAGE_SIZE = 20;
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // ------------------------------------------------------------------
 // Per-user sliding-window limit
@@ -75,6 +75,7 @@ const limiters = {
   profile: createRateLimiter({ limit: LIMITS_PER_HOUR.profile }),
   match: createRateLimiter({ limit: LIMITS_PER_HOUR.match }),
   detail: createRateLimiter({ limit: LIMITS_PER_HOUR.detail }),
+  vocabulary: createRateLimiter({ limit: LIMITS_PER_HOUR.vocabulary }),
 };
 
 function limited(kind) {
@@ -112,14 +113,23 @@ function build() {
     };
   }
 
-  const http = overrides.http ?? createHttpClient();
-  const sources = overrides.sources ?? {
-    greenhouse: { fetchPosting: greenhouseFetch, postingHtml: greenhouseHtml },
-    lever: { fetchPosting: leverFetch, postingHtml: leverHtml },
-    ashby: { fetchPosting: ashbyFetch, postingHtml: ashbyHtml },
-  };
+  // The detail service is shared with POST /api/jobs/explain (one cache) unless
+  // a test supplies its own pieces.
+  let details = overrides.details;
+  if (!details) {
+    details = overrides.db || overrides.sources || overrides.http
+      ? createJobDetailService({
+        db: overrides.db ?? createJobDetailDb(supabaseAdmin),
+        sources: overrides.sources ?? FEED_SOURCES,
+        http: overrides.http ?? createHttpClient(),
+      })
+      : feedJobDetails();
+  }
 
   return {
+    extractor,
+    levels,
+    vocabulary: null,
     scoring,
     params: rpcParams(scoring),
     profiles: createFeedProfileService({
@@ -127,9 +137,9 @@ function build() {
       embed,
       scoring,
       levels,
-      families: Object.keys(config.role_families?.families ?? {}),
+      families: extractor.families ?? Object.keys(config.role_families?.families ?? {}),
     }),
-    details: overrides.details ?? createJobDetailService({ db: overrides.db ?? createJobDetailDb(supabaseAdmin), sources, http }),
+    details,
   };
 }
 
@@ -143,10 +153,13 @@ export const feedRuntime = {
   override(next) {
     overrides = { ...overrides, ...next };
     built = null;
+    // explain reads through the shared service, so a supplied one is shared too.
+    if (next?.details) setFeedJobDetailsForTest(next.details);
   },
   reset() {
     overrides = {};
     built = null;
+    setFeedJobDetailsForTest(null);
     for (const [kind, limit] of Object.entries(LIMITS_PER_HOUR)) limiters[kind] = createRateLimiter({ limit });
   },
   /** Replace a route's rate limiter, e.g. one with a clock the test owns. */
@@ -163,6 +176,41 @@ const embedFailure = (err) => ({
   errName: err?.cause?.name ?? err?.name,
   status: err?.cause?.status,
   reason: err?.cause?.reason,
+});
+
+// ------------------------------------------------------------------
+// GET /api/feed/vocabulary
+// ------------------------------------------------------------------
+function readCountryCodes() {
+  const file = JSON.parse(readFileSync(new URL('../../matching/config/locations.json', import.meta.url), 'utf8'));
+  return Object.keys(file.countries ?? {}).filter((c) => /^[A-Z]{2}$/.test(c)).sort();
+}
+
+function buildVocabulary(rt) {
+  const { extractor, scoring } = rt;
+  const byLabel = (a, b) => a.label.toLowerCase().localeCompare(b.label.toLowerCase()) || a.id.localeCompare(b.id);
+  return {
+    version: extractor.embeddingVersion,
+    skills: [...extractor.labels].map(([id, label]) => ({ id, label })).sort(byLabel),
+    role_families: (extractor.families ?? []).map(({ id, label }) => ({ id, label })),
+    levels: [...rt.levels],
+    countries: readCountryCodes(),
+    max_roles: MAX_ROLES,
+    min_score: scoring.min_score,
+    max_page_size: scoring.max_page_size,
+  };
+}
+
+router.get('/api/feed/vocabulary', requireAuth, limited('vocabulary'), (req, res) => {
+  try {
+    const rt = runtime();
+    if (!rt.vocabulary) rt.vocabulary = buildVocabulary(rt);
+    res.set('Cache-Control', 'private, max-age=3600');
+    return res.json(rt.vocabulary);
+  } catch (err) {
+    feedLog.error('vocabulary failed', { errName: err?.name });
+    return unavailable(res, 503, 'Job matching is unavailable right now.');
+  }
 });
 
 // ------------------------------------------------------------------

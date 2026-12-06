@@ -10,6 +10,7 @@
     ["GET","/api/feed/job-detail/:id"],
     ["POST","/api/feed/match-jobs"],
     ["POST","/api/feed/update-match-profile"],
+    ["GET","/api/feed/vocabulary"],
     ["POST","/api/feedback"],
     ["GET","/api/forms-pass"],
     ["GET","/api/health"],

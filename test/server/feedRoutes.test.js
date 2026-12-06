@@ -169,6 +169,7 @@ test('every feed route needs a signed-in user', async () => {
     ['POST', '/api/feed/update-match-profile'],
     ['POST', '/api/feed/match-jobs'],
     ['GET', `/api/feed/job-detail/${randomUUID()}`],
+    ['GET', '/api/feed/vocabulary'],
   ]) {
     assert.equal((await call(method, path, { who: null, body: method === 'POST' ? {} : undefined })).status, 401, `${method} ${path} without a token`);
     assert.equal((await call(method, path, { who: { token: 'not-a-token' }, body: method === 'POST' ? {} : undefined })).status, 401, `${method} ${path} with a bad token`);
@@ -183,7 +184,7 @@ test('profile: 200 with a profile; the embed function is called once with the se
   const res = await call('POST', '/api/feed/update-match-profile', { body: { resume: RESUME } });
   assert.equal(res.status, 200, res.raw);
   const { profile } = res.json;
-  assert.deepEqual(Object.keys(profile).sort(), ['countries', 'embedding', 'remote_ok', 'role_families', 'seniority', 'skills', 'version']);
+  assert.deepEqual(Object.keys(profile).sort(), ['countries', 'embedding', 'remote_ok', 'role_families', 'role_source', 'seniority', 'skills', 'version']);
   assert.equal(profile.embedding.length, 384);
   assert.ok(profile.embedding.every((n) => Number.isFinite(n) && n === Math.round(n * 1e5) / 1e5));
   assert.ok(profile.skills.includes('java'), `skills: ${profile.skills}`);
@@ -462,6 +463,54 @@ test('job-detail: 429 with Retry-After', async () => {
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers['retry-after']) >= 1);
   assert.equal(LIMITS_PER_HOUR.detail, 300);
+});
+
+// ------------------------------------------------------------ vocabulary
+
+test('vocabulary: the shape, a private one-hour cache header, and the same answer twice', async () => {
+  const res = await call('GET', '/api/feed/vocabulary');
+  assert.equal(res.status, 200, res.raw);
+  assert.equal(res.headers['cache-control'], 'private, max-age=3600');
+  const v = res.json;
+  assert.deepEqual(Object.keys(v), ['version', 'skills', 'role_families', 'levels', 'countries', 'max_roles', 'min_score', 'max_page_size']);
+  assert.match(v.version, /^s\d+\.l\d+\.e\d+:/);
+  assert.ok(v.skills.length > 50);
+  assert.ok(v.skills.every((s) => typeof s.id === 'string' && typeof s.label === 'string' && Object.keys(s).length === 2));
+  const labels = v.skills.map((s) => s.label.toLowerCase());
+  assert.deepEqual(labels, [...labels].sort((a, b) => a.localeCompare(b)), 'sorted by label, case-insensitive');
+  assert.equal(v.role_families.length, 11);
+  assert.deepEqual(Object.keys(v.role_families[0]), ['id', 'label']);
+  assert.equal(v.role_families[0].id, 'sdet_qa', 'config order');
+  assert.deepEqual(v.levels, ['intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'manager']);
+  assert.ok(v.countries.includes('US') && v.countries.includes('GB'));
+  assert.ok(v.countries.every((c) => /^[A-Z]{2}$/.test(c)));
+  assert.deepEqual(v.countries, [...v.countries].sort());
+  assert.equal(v.max_roles, 3);
+  assert.equal(v.min_score, 50);
+  assert.ok(Number.isInteger(v.max_page_size) && v.max_page_size >= 20);
+  assert.deepEqual((await call('GET', '/api/feed/vocabulary')).json, v);
+  // The embedding version matches the one a built profile carries.
+  assert.equal((await buildProfile()).version, v.version);
+});
+
+test('vocabulary: 429 with Retry-After once its own hourly limit is spent', async () => {
+  assert.equal(LIMITS_PER_HOUR.vocabulary, 120);
+  feedRuntime.setLimiter('vocabulary', { limit: 1 });
+  const who = signIn();
+  assert.equal((await call('GET', '/api/feed/vocabulary', { who })).status, 200);
+  const limited = await call('GET', '/api/feed/vocabulary', { who });
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers['retry-after']) >= 1);
+});
+
+test('profile: chosen roles come back as the families with role_source chosen; four roles is a 400', async () => {
+  const profile = await buildProfile({ role_families: ['product_design', 'mobile'] });
+  assert.deepEqual([...profile.role_families].sort(), ['mobile', 'product_design']);
+  assert.equal(profile.role_source, 'chosen');
+  assert.match(state.embedCalls.at(-1).texts[0], /^Product Designer|Mobile Engineer/);
+  const res = await call('POST', '/api/feed/update-match-profile', { body: { resume: RESUME, edits: { role_families: ['backend', 'mobile', 'security', 'frontend'] } } });
+  assert.equal(res.status, 400);
+  assert.equal(res.json.error, 'Choose at most 3 roles');
 });
 
 // ------------------------------------------------------------ rule 8

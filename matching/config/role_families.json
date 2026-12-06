@@ -1,59 +1,70 @@
 {
-  "version": 2,
+  "version": 3,
   "families": {
     "sdet_qa": {
       "label": "SDET / QA",
+      "target_title": "QA Automation Engineer / SDET",
       "title_include": ["sdet","qa","quality assurance","quality engineer","quality engineering","test engineer","test automation","automation engineer","software engineer in test","software development engineer in test","test lead","qe","software tester","automation tester","test analyst","quality analyst","test developer"],
       "title_exclude": ["qa manager clinical","quality assurance food","quality control","quality assurance pharmaceutical","quality assurance clinical","clinical quality","supplier quality","food safety","gmp","compliance","regulatory","standards","hardware","mechanical","electrical","electronics","manufacturing","rf","asic","fpga","silicon","semiconductor","chemical","laboratory","lab","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "backend": {
       "label": "Backend",
+      "target_title": "Backend Software Engineer",
       "title_include": ["backend","back end","server side","api engineer","api developer","java developer","java engineer","java software engineer","python developer","python engineer","python software engineer","golang","go developer","go engineer","ruby developer","ruby engineer","rails developer","ruby on rails","php developer","net developer","net engineer","dotnet developer","c# developer","c# engineer","node developer","node js developer","nodejs developer","scala developer","scala engineer","kotlin backend","rust engineer","rust developer","distributed systems","microservices","services engineer","integration engineer","c++ developer","c++ engineer"],
       "title_exclude": ["designer","embedded","firmware","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "frontend": {
       "label": "Frontend",
+      "target_title": "Frontend Engineer",
       "title_include": ["frontend","front end","ui engineer","ui developer","web developer","web engineer","javascript developer","javascript engineer","react developer","react engineer","angular developer","vue developer","typescript developer","typescript engineer","user interface engineer","ux engineer","web application developer","web ui"],
       "title_exclude": ["designer","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "fullstack": {
       "label": "Full stack",
+      "target_title": "Full Stack Engineer",
       "title_include": ["full stack","fullstack"],
       "title_exclude": ["designer","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"],
       "implies": ["backend","frontend"]
     },
     "mobile": {
       "label": "Mobile",
+      "target_title": "Mobile Engineer",
       "title_include": ["mobile engineer","mobile developer","mobile software engineer","mobile application developer","mobile app developer","mobile application engineer","mobile engineering","ios","android","react native","flutter","swift developer","kotlin developer"],
       "title_exclude": ["designer","product manager","support","customer","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "devops_sre": {
       "label": "DevOps / SRE",
+      "target_title": "DevOps / Site Reliability Engineer",
       "title_include": ["devops","sre","site reliability","platform engineer","platform engineering","infrastructure","cloud engineer","cloud infrastructure","cloud architect","cloud operations","systems administrator","system administrator","sysadmin","release engineer","build engineer","build and release","production engineer","devsecops","observability","kubernetes","production engineering","finops"],
       "title_exclude": ["program manager","project manager","product manager","accountant","finance","real estate","procurement","analyst","designer","technician","facilities","sourcing","strategy","data center technician","datacenter technician","construction","operations manager","security","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accounting","payroll"]
     },
     "data_engineering": {
       "label": "Data engineering",
+      "target_title": "Data Engineer",
       "title_include": ["data engineer","data engineering","analytics engineer","analytics engineering","etl developer","etl engineer","data platform","big data","data pipeline","data architect","database engineer","database administrator","dba","bi engineer","bi developer","business intelligence engineer","business intelligence developer","data infrastructure","data warehouse","dataops","data ops"],
       "title_exclude": ["product manager","program manager","analyst","designer","technician","data center","datacenter","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "data_science_ml": {
       "label": "Data science / ML",
+      "target_title": "Data Scientist / Machine Learning Engineer",
       "title_include": ["data scientist","data science","machine learning","ml engineer","mlops","ml ops","ai engineer","ai developer","ai researcher","ai scientist","ai research","ml scientist","ml","ai","applied scientist","research scientist","research engineer","applied ai","applied ml","deep learning","computer vision","nlp","natural language processing","llm","generative ai","genai","data analyst","decision scientist","quantitative researcher","quantitative analyst"],
       "title_exclude": ["clinical","biology","biologist","chemistry","pharma","materials","medicinal","immunology","oncology","physics","neuroscience","product manager","program manager","designer","solutions","marketing manager","strategy","consultant","corporate development","business development","partner","finance","policy","ethics","trainer","writer","annotator","enablement","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "security": {
       "label": "Security",
+      "target_title": "Security Engineer",
       "title_include": ["security","cybersecurity","cyber security","infosec","appsec","devsecops","penetration tester","pentester","red team","blue team","threat","vulnerability"],
       "title_exclude": ["guard","officer","physical","facilities","program manager","project manager","product manager","compliance","grc","customer","account","support","marketing","policy","investigator","trust and safety","designer","procurement","workplace","campus","escort","event","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "product_design": {
       "label": "Product design",
+      "target_title": "Product Designer",
       "title_include": ["designer","ux","ui","product design","user researcher","user research","user experience","interaction design","visual design","design lead","design systems","head of design","design manager","design director"],
       "title_exclude": ["asic","chip","physical design","physical","interior","instructional","industrial","mechanical","hardware","fashion","packaging","electrical","electronics","silicon","fpga","rtl","analog","digital design","circuit","engineer","engineering","construction","architectural","civil","landscape","retail","store","event","game","level designer","learning","curriculum","training","cad","floral","jewelry","textile","apparel","footwear","furniture","lighting","exhibit","set designer","costume","kitchen","bridal","wedding","tattoo","mold","tool and die","systems design","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     },
     "product_management": {
       "label": "Product management",
+      "target_title": "Product Manager",
       "title_include": ["product manager","product owner","product management","group product manager","associate product manager","apm","technical product manager","product lead","director of product","head of product","vp of product","vp product","chief product officer","principal product manager","product director"],
       "title_exclude": ["product marketing","engineer","designer","supply chain","merchandising","pharmacy","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     }

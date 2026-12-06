@@ -176,6 +176,11 @@ test('compileRoles rejects a malformed config with the file name', () => {
   bad((c) => (c.families = []), /families/);
   bad((c) => (c.families.Bad_Id = c.families.backend), /snake_case/);
   bad((c) => delete c.families.backend.label, /label/);
+  bad((c) => delete c.families.backend.target_title, /role_families\.json.*backend.*target_title/);
+  bad((c) => (c.families.backend.target_title = ''), /target_title/);
+  bad((c) => (c.families.backend.target_title = '  '), /target_title/);
+  bad((c) => (c.families.backend.target_title = 7), /target_title/);
+  bad((c) => (c.families.backend.target_title = 'x'.repeat(81)), /target_title/);
   bad((c) => (c.families.backend.title_include = []), /title_include/);
   bad((c) => (c.families.backend.title_include = ['ok', '']), /title_include/);
   bad((c) => (c.families.backend.title_include = ['ok', 7]), /title_include/);
@@ -213,4 +218,13 @@ test('exclude_all: customer-facing engineering roles get no family', () => {
   // Not customer-facing: unaffected.
   assert.deepEqual(fam('Data Engineer'), ['data_engineering']);
   assert.ok(fam('Forward Deployed Engineer', ['java', 'spring_boot', 'postgresql']).includes('backend'));
+});
+
+test('every shipped family has a target_title of at most 80 characters (version 3)', () => {
+  assert.equal(rolesConfig.version, 3);
+  for (const [id, f] of Object.entries(rolesConfig.families)) {
+    assert.ok(typeof f.target_title === 'string' && f.target_title.trim() && f.target_title.length <= 80, id);
+  }
+  assert.equal(rolesConfig.families.sdet_qa.target_title, 'QA Automation Engineer / SDET');
+  assert.equal(rolesConfig.families.data_science_ml.target_title, 'Data Scientist / Machine Learning Engineer');
 });

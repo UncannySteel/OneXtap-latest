@@ -32,6 +32,9 @@ export const LIMITS = Object.freeze({
   bullets: 60,
 });
 
+/** The most roles a user may choose. */
+export const MAX_ROLES = 3;
+
 const ISO2_RE = /^[A-Z]{2}$/;
 const POSTED_WITHIN = [7, 30];
 
@@ -105,7 +108,20 @@ export function createFeedProfileService({ extractor, embed, scoring, levels, fa
   const levelList = [...(levels ?? scoring.levels ?? [])];
   const knownLevels = new Set(levelList);
   const knownSkills = idSet(extractor.labels);
-  const knownFamilies = idSet(families ?? extractor.families);
+  const familySource = families ?? extractor.families;
+  const knownFamilies = idSet(Array.isArray(familySource) ? familySource.map((f) => (isObject(f) ? f.id : f)) : familySource);
+  // id -> the title the family's jobs are posted under (the lead of the text
+  // when the role is chosen). From the injected list of { id, target_title }
+  // or a Map id -> target title / { target_title }.
+  const targetTitles = new Map();
+  if (Array.isArray(familySource)) {
+    for (const f of familySource) if (isObject(f) && typeof f.target_title === 'string') targetTitles.set(f.id, f.target_title);
+  } else if (familySource instanceof Map) {
+    for (const [id, v] of familySource) {
+      const title = typeof v === 'string' ? v : v?.target_title;
+      if (typeof title === 'string') targetTitles.set(id, title);
+    }
+  }
 
   /** Resume input -> a bounded copy, or a FeedInputError. */
   function readResume(input) {
@@ -168,6 +184,8 @@ export function createFeedProfileService({ extractor, embed, scoring, levels, fa
       if (value === undefined || value === null) continue;
       if (!Array.isArray(value) || value.length > LIMITS.skills || value.some((v) => typeof v !== 'string')) {
         errors.push(`edits.${key} must be a list of ids`);
+      } else if (key === 'role_families' && value.length > MAX_ROLES) {
+        errors.push(`Choose at most ${MAX_ROLES} roles`);
       } else {
         edits[key] = value;
       }
@@ -200,14 +218,19 @@ export function createFeedProfileService({ extractor, embed, scoring, levels, fa
 
     let roleFamilies = (extracted.role_families ?? []).filter((f) => knownFamilies.has(f));
     const wanted = (e.role_families ?? []).filter((f) => knownFamilies.has(f));
-    if (wanted.length) roleFamilies = [...new Set(wanted)].sort();
+    const chosen = [...new Set(wanted)];
+    if (chosen.length) roleFamilies = [...chosen].sort();
+    const roleSource = chosen.length ? 'chosen' : 'resume';
+    // A chosen role leads the text with the title its jobs are posted under.
+    const chosenTitles = chosen.map((id) => targetTitles.get(id)).filter((t) => typeof t === 'string' && t);
+    const textTitles = chosen.length && chosenTitles.length ? chosenTitles.slice(0, MAX_ROLES) : r.titles;
 
     let seniority = knownLevels.has(extracted.seniority) ? extracted.seniority : null;
     if (e.seniority && knownLevels.has(e.seniority)) seniority = e.seniority;
     if (!seniority) seniority = knownLevels.has('mid') ? 'mid' : levelList[0];
 
     const text = extractor.resumeEmbeddingText(
-      { titles: r.titles, summary: r.summary, bullets: r.bullets },
+      { titles: textTitles, summary: r.summary, bullets: r.bullets },
       { skills: skillList, role_families: roleFamilies, seniority },
     );
     if (typeof text !== 'string' || !text.trim()) {
@@ -228,6 +251,7 @@ export function createFeedProfileService({ extractor, embed, scoring, levels, fa
       version: extractor.embeddingVersion,
       skills: skillList,
       role_families: roleFamilies,
+      role_source: roleSource,
       seniority,
       countries: e.countries ?? [],
       remote_ok: e.remote_ok ?? true,

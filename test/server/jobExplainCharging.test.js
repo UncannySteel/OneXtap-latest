@@ -15,6 +15,7 @@ import { startHarness } from './harness.js';
 import { fakeSupabase, fakeGroq } from './fakeServices.js';
 import { memorySpendStore, MIGRATION_FILE } from '../../server/lib/generationSpend.js';
 
+// Imported after the harness has set the environment (below).
 const store = memorySpendStore();
 const users = {};
 const supabase = fakeSupabase({ store, users });
@@ -37,6 +38,9 @@ const harness = await startHarness({
   },
 });
 test.after(() => harness.close());
+
+const { setFeedJobDetailsForTest } = await import('../../server/lib/feedJobDetail.js');
+test.after(() => setFeedJobDetailsForTest(null));
 
 const ANALYSIS = { fitAnalysis: 'A good fit.', gaps: [{ requirement: 'Go' }], strengths: [{ evidence: 'Python' }] };
 const analysisReply = () => ({ content: JSON.stringify(ANALYSIS) });
@@ -237,6 +241,86 @@ test('a server with no Groq key refuses before the spend: nothing charged, nothi
   assert.deepEqual(rpcCallsFor(who, 'spend_generation'), []);
   assert.equal(store.account(who.id).credits, 1);
   assert.deepEqual(txFor(who), []);
+});
+
+// ------------------------------------------------------------ feed jobs
+
+const FEED_ID = '5b0c2a64-8f43-4c79-9a0c-3a3a5d0c1111';
+const FEED_JOB = { title: 'Backend Engineer', company: 'Norwick Labs', feedJobId: FEED_ID };
+const fakeDetails = (answer) => {
+  const asked = [];
+  setFeedJobDetailsForTest({ getDetail: async (id) => (asked.push(id), typeof answer === 'function' ? answer(id) : answer) });
+  return asked;
+};
+const jobListingsReads = () => supabase.calls.filter((c) => c.path === '/rest/v1/job_listings');
+
+test('a feed job: the description comes from the detail service, after nothing is spent on failure and before the model on success', async () => {
+  const who = account({ credits: 2 });
+  const asked = fakeDetails({ status: 200, body: { id: FEED_ID, title: 'Backend Engineer', apply_url: 'https://x.test/1', html: '<h3>About</h3><p>You will build <b>QUOKKA-LEDGER</b> services.</p><ul><li>Rust experience</li></ul>' } });
+  const mark = events.length;
+  const calls = modelCalls();
+  const reads = jobListingsReads().length;
+  const res = await explain(who, { job: { ...FEED_JOB, feedJobId: FEED_ID.toUpperCase() } });
+  setFeedJobDetailsForTest(null);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.creditsRemaining, 1);
+  assert.deepEqual(asked, [FEED_ID], 'asked with the lower-cased id');
+  assert.equal(rpcCallsFor(who, 'spend_generation')[0].body.p_kind, 'explain');
+  assert.deepEqual(txFor(who).map((t) => [t.amount, t.type, t.description]), [[-1, 'usage', 'Job fit analysis']]);
+  assert.equal(modelCalls(), calls + 1);
+  const prompt = JSON.stringify(groq.calls[calls]);
+  assert.match(prompt, /QUOKKA-LEDGER/);
+  assert.match(prompt, /Rust experience/);
+  assert.match(prompt, /descriptionQuality[^,]*full/);
+  assert.equal(jobListingsReads().length, reads, 'job_listings is not read for a feed job');
+  const seen = events.slice(mark);
+  assert.ok(seen.indexOf('supabase POST /rest/v1/rpc/spend_generation') < seen.findIndex((e) => e.startsWith('groq ')));
+});
+
+for (const [status, body] of [[410, { error: 'This job is no longer listed.' }], [404, { error: 'Job not found' }]]) {
+  test(`a feed job the detail service answers ${status}: that status and body, no spend, no model`, async () => {
+    const who = account({ credits: 1 });
+    fakeDetails({ status, body });
+    const calls = modelCalls();
+    const res = await explain(who, { job: FEED_JOB });
+    setFeedJobDetailsForTest(null);
+    assert.equal(res.status, status);
+    assert.deepEqual(res.body, body);
+    assert.equal(modelCalls(), calls);
+    assert.deepEqual(rpcCallsFor(who, 'spend_generation'), []);
+    assert.equal(store.account(who.id).credits, 1);
+    assert.deepEqual(txFor(who), []);
+  });
+}
+
+for (const [what, answer] of [['a 502', { status: 502, body: { error: 'x' } }], ['a 500', { status: 500, body: {} }], ['a throw', () => { throw new Error('boom'); }]]) {
+  test(`a feed job whose detail is ${what}: 502 with the board message, no spend, no model`, async () => {
+    const who = account({ credits: 1 });
+    fakeDetails(answer);
+    const calls = modelCalls();
+    const res = await explain(who, { job: FEED_JOB });
+    setFeedJobDetailsForTest(null);
+    assert.equal(res.status, 502);
+    assert.deepEqual(res.body, { error: 'The employer’s job board did not answer. Try again shortly.' });
+    assert.equal(modelCalls(), calls);
+    assert.deepEqual(rpcCallsFor(who, 'spend_generation'), []);
+    assert.deepEqual(txFor(who), []);
+  });
+}
+
+test('a malformed feedJobId is a 400 with no detail read, no spend and no model', async () => {
+  const who = account({ credits: 1 });
+  const asked = fakeDetails({ status: 200, body: { html: '<p>x</p>' } });
+  const calls = modelCalls();
+  for (const feedJobId of ['not-a-uuid', 42, '', FEED_ID + 'x']) {
+    const res = await explain(who, { job: { ...FEED_JOB, feedJobId } });
+    assert.equal(res.status, 400, JSON.stringify(feedJobId));
+    assert.equal(res.body.error, 'Invalid job id');
+  }
+  setFeedJobDetailsForTest(null);
+  assert.deepEqual(asked, []);
+  assert.equal(modelCalls(), calls);
+  assert.deepEqual(rpcCallsFor(who, 'spend_generation'), []);
 });
 
 test('nothing in these tests reached past loopback', () => {
