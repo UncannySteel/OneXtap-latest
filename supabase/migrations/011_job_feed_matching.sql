@@ -4,17 +4,19 @@
 -- Phase 3 of the resume-matched job feed (docs/plans/active/job-feed.md).
 -- Adds to the tables of 010:
 --
---   jobs.embedding      extensions.halfvec(384), the gte-small vector of the
---                       posting (null until the collector embeds it)
+--   job_embeddings      one row per embedded posting: job_id (primary key,
+--                       references jobs, cascades) and embedding
+--                       extensions.halfvec(384), the gte-small vector
 --   jobs.embedding_key  text, `${content_hash}:${embeddingVersion}` of the
 --                       text that was embedded; a different expected key
---                       means "embed again"
+--                       means "embed again" (null until embedded)
 --   match_jobs(...)     the feed query: hard filters, the nearest candidates
 --                       by cosine distance, then the score (matching/scoring.js
 --                       is its JS mirror, and test/supabase/jobFeedMatching.test.js
 --                       checks the two agree)
 --   collector_set_embeddings(p_company_id, p_rows)
---                       stores embeddings for one company's postings
+--                       stores embeddings (job_embeddings) and keys
+--                       (jobs.embedding_key) for one company's postings
 --   collector_cap_cutoff(p_max_active)
 --                       the posted_at of the p_max_active-th newest active
 --                       posting, so the collector does not insert postings
@@ -33,23 +35,28 @@
 -- Every function runs with `search_path = ''`, so every name is qualified
 -- (public.jobs, extensions.halfvec, operator(extensions.<=>)).
 --
+-- WHY A SEPARATE TABLE. The collector sets last_seen_at = now() on every
+-- active posting on every run, and Postgres rewrites the whole row for each
+-- update, so a vector stored inline in jobs would be copied every day. With
+-- the vector in job_embeddings it is written only when a posting is
+-- re-embedded, and jobs stays small.
+--
 -- NO VECTOR INDEX, on purpose. The hard filters (role family, seniority,
 -- location, age) leave an exact set, and match_jobs() sorts that set by
 -- distance and keeps the nearest `candidates`. Measured on 100,000 synthetic
 -- active postings (local Postgres 15.8, pgvector 0.8.0, 384-d halfvec, role
--- family mix as in the live data), median / worst of 10 runs: a broad
--- profile (backend + fullstack, US, remote ok) 27 / 47 ms, a narrow one
--- (sdet_qa, IN) 8 / 19 ms, the worst case (all families, no countries)
--- 46 / 68 ms, against a budget of 1 s. An HNSW index (halfvec_cosine_ops)
--- would add roughly the size of the vectors again (~80 MB at 100k) and, with
--- filters this selective, needs hnsw.iterative_scan to return enough rows.
--- Add one in a later migration only if the filtered set grows until an exact
--- scan no longer fits.
+-- family mix as in the live data), median / worst of 10 runs: see the Phase 3
+-- result in the plan (all cases well under 100 ms, against a budget of 1 s).
+-- An HNSW index (halfvec_cosine_ops) would add roughly the size of the
+-- vectors again (~80 MB at 100k) and, with filters this selective, needs
+-- hnsw.iterative_scan to return enough rows. Add one in a later migration
+-- only if the filtered set grows until an exact scan no longer fits.
 --
--- STORAGE: a halfvec(384) is 772 bytes, so a posting costs about 1.5 KB with
--- its indexes (measured: 152 MB for 100,000 synthetic rows). The 500 MB free
--- tier holds a few hundred thousand; the collector's cap (collector_cleanup)
--- stays the guard.
+-- STORAGE: the free tier holds 500 MB. Measured on live data: a jobs row with
+-- its vector inline is 1,622 bytes compact, but after five daily last_seen_at
+-- rewrites the table sat at 3,449 bytes a row between vacuums, near 500 MB at
+-- the 150,000-row cap. A halfvec(384) is 772 bytes; kept in job_embeddings it
+-- is rewritten only on re-embedding.
 --
 -- Record the apply in supabase/migrations/README.md.
 
@@ -61,8 +68,18 @@
 create schema if not exists extensions;
 create extension if not exists vector with schema extensions;
 
-alter table public.jobs add column if not exists embedding extensions.halfvec(384);
 alter table public.jobs add column if not exists embedding_key text;
+
+create table if not exists public.job_embeddings (
+  job_id uuid primary key references public.jobs(id) on delete cascade,
+  embedding extensions.halfvec(384) not null
+);
+
+-- Nobody but the service role reads vectors: RLS on with no policy, and no
+-- privilege for the browser roles (compare 010).
+alter table public.job_embeddings enable row level security;
+revoke all on public.job_embeddings from public, anon, authenticated;
+grant select, insert, update, delete on public.job_embeddings to service_role;
 
 -- ------------------------------------------------------------
 -- 2. match_jobs
@@ -146,11 +163,11 @@ as $$
       array_position(array(select jsonb_array_elements_text(p_params->'levels')), p_seniority) as profile_level
   ),
   eligible as (
-    select j.id, j.embedding
+    select j.id, je.embedding
     from public.jobs j
+    join public.job_embeddings je on je.job_id = j.id
     cross join prm
     where j.is_active
-      and j.embedding is not null
       and j.role_families operator(pg_catalog.&&) p_role_families
       and (
         j.seniority is null
@@ -270,7 +287,8 @@ $$;
 -- 3. collector_set_embeddings
 -- ------------------------------------------------------------
 -- p_rows: [{ "external_id": text, "embedding": number[384], "key": text }].
--- Updates those postings of that company only; returns how many rows were
+-- Upserts job_embeddings and sets jobs.embedding_key for those postings of
+-- that company only, in one statement; returns how many postings were
 -- updated (an external_id the company does not have is skipped). A vector
 -- that is not 384 numbers raises, and nothing is written.
 create or replace function public.collector_set_embeddings(
@@ -281,17 +299,32 @@ returns integer
 language sql
 set search_path = ''
 as $$
-  with u as (
-    update public.jobs j
-    set embedding = r.embedding::text::extensions.halfvec(384),
-        embedding_key = r.key
+  with r as (
+    select distinct on (x.external_id) x.external_id, x.embedding, x.key
     from jsonb_to_recordset(coalesce(p_rows, '[]'::jsonb))
-      as r(external_id text, embedding jsonb, key text)
+      as x(external_id text, embedding jsonb, key text)
+    order by x.external_id
+  ),
+  m as (
+    select j.id, r.embedding::text::extensions.halfvec(384) as embedding, r.key
+    from public.jobs j
+    join r on r.external_id = j.external_id
     where j.company_id = p_company_id
-      and j.external_id = r.external_id
+  ),
+  up as (
+    insert into public.job_embeddings (job_id, embedding)
+    select m.id, m.embedding from m
+    on conflict (job_id) do update set embedding = excluded.embedding
+    returning 1
+  ),
+  k as (
+    update public.jobs j
+    set embedding_key = m.key
+    from m
+    where j.id = m.id
     returning 1
   )
-  select count(*)::integer from u;
+  select count(*)::integer from k;
 $$;
 
 -- ------------------------------------------------------------

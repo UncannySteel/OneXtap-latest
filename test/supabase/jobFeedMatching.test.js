@@ -65,6 +65,7 @@ drop function if exists public.collector_set_embeddings(bigint, jsonb) cascade;
 drop function if exists public.collector_cap_cutoff(integer) cascade;
 drop function if exists public.collector_cleanup(integer, integer) cascade;
 drop function if exists public.collector_db_size_bytes() cascade;
+drop table if exists public.job_embeddings cascade;
 drop table if exists public.jobs cascade;
 drop table if exists public.collector_runs cascade;
 drop table if exists public.companies cascade;
@@ -129,10 +130,18 @@ function addJobs(companyId, specs) {
     return `(${spec.id ? q(spec.id) : 'gen_random_uuid()'}, ${companyId}, 'greenhouse', ${q(`${spec.title}-${i}`)}, ${q(spec.title)},
       ${arr(spec.families)}, ${spec.seniority === null ? 'null' : q(spec.seniority)}, 'Somewhere', ${arr(spec.countries)},
       ${spec.remote === null ? 'null' : q(spec.remote)}, 'https://x.test/${i}', ${spec.posted}, ${arr(spec.skills)}, 'h',
-      ${spec.active}, ${spec.embedded ? `${q(atCosine(spec.cos))}::extensions.halfvec` : 'null'})`;
+      ${spec.active})`;
   });
   mustSql(`insert into public.jobs (id, company_id, ats, external_id, title, role_families, seniority, location_raw,
-    countries, remote_type, apply_url, posted_at, skills, content_hash, is_active, embedding) values ${values.join(',\n')};`);
+    countries, remote_type, apply_url, posted_at, skills, content_hash, is_active) values ${values.join(',\n')};`);
+  const vectors = specs
+    .filter((s) => jobSpecs.get(s.title).embedded)
+    .map((s) => `(${q(s.title)}, ${q(atCosine(jobSpecs.get(s.title).cos))}::extensions.halfvec)`);
+  if (vectors.length) {
+    mustSql(`insert into public.job_embeddings (job_id, embedding)
+      select j.id, v.e from public.jobs j join (values ${vectors.join(',')}) as v(t, e) on v.t = j.title
+      where j.company_id = ${companyId};`);
+  }
 }
 
 function suite() {
@@ -153,15 +162,27 @@ function suite() {
     }
   });
 
-  test('the new columns, and halfvec(384)', () => {
+  test('the new column and table, and halfvec(384)', () => {
     assert.equal(
       mustSql(`select a.attname || ':' || format_type(a.atttypid, a.atttypmod) from pg_attribute a
         where a.attrelid = 'public.jobs'::regclass and a.attname in ('embedding', 'embedding_key') order by a.attname;`),
-      'embedding:halfvec(384)\nembedding_key:text',
+      'embedding_key:text', // the vector is not in jobs
     );
+    assert.equal(
+      mustSql(`select a.attname || ':' || format_type(a.atttypid, a.atttypmod) || ':' || a.attnotnull from pg_attribute a
+        where a.attrelid = 'public.job_embeddings'::regclass and a.attnum > 0 order by a.attnum;`),
+      'job_id:uuid:true\nembedding:halfvec(384):true',
+    );
+    assert.equal(
+      mustSql(`select pg_get_constraintdef(oid) from pg_constraint
+        where conrelid = 'public.job_embeddings'::regclass and contype in ('p', 'f') order by contype desc;`),
+      'PRIMARY KEY (job_id)\nFOREIGN KEY (job_id) REFERENCES jobs(id) ON DELETE CASCADE',
+    );
+    assert.equal(mustSql("select relrowsecurity from pg_class where oid = 'public.job_embeddings'::regclass;"), 't');
+    assert.equal(mustSql("select count(*) from pg_policies where tablename = 'job_embeddings';"), '0');
     assert.equal(mustSql("select extversion >= '0.7.0' from pg_extension where extname = 'vector';"), 't');
     // Existing columns of 010 are untouched.
-    assert.equal(mustSql("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'jobs';"), '19');
+    assert.equal(mustSql("select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'jobs';"), '18');
   });
 
   test('the three functions are for the service role only', () => {
@@ -179,6 +200,20 @@ function suite() {
     const denied = sql(`select public.collector_cap_cutoff(10);`, { role: 'authenticated' });
     assert.equal(denied.ok, false);
     assert.match(denied.stderr, /permission denied/i);
+  });
+
+  test('job_embeddings is for the service role only', () => {
+    for (const role of ['anon', 'authenticated']) {
+      for (const priv of ['select', 'insert', 'update', 'delete']) {
+        assert.equal(mustSql(`select has_table_privilege('${role}', 'public.job_embeddings', '${priv}');`), 'f', `${role} ${priv}`);
+      }
+      const r = sql('select count(*) from public.job_embeddings;', { role });
+      assert.equal(r.ok, false);
+      assert.match(r.stderr, /permission denied/i);
+    }
+    for (const priv of ['select', 'insert', 'update', 'delete']) {
+      assert.equal(mustSql(`select has_table_privilege('service_role', 'public.job_embeddings', '${priv}');`), 't', priv);
+    }
   });
 
   test('collector_cap_cutoff', () => {
@@ -214,8 +249,9 @@ function suite() {
     const n = mustSql(`select public.collector_set_embeddings(${a}, ${q(JSON.stringify(rows))}::jsonb);`, { role: 'service_role' });
     assert.equal(n, '2');
     assert.equal(
-      mustSql(`select c.slug || '/' || j.external_id || ':' || coalesce(j.embedding_key, '-') || ':' || (j.embedding is not null)
-        from public.jobs j join public.companies c on c.id = j.company_id order by 1;`),
+      mustSql(`select c.slug || '/' || j.external_id || ':' || coalesce(j.embedding_key, '-') || ':' || (je.job_id is not null)
+        from public.jobs j join public.companies c on c.id = j.company_id
+        left join public.job_embeddings je on je.job_id = j.id order by 1;`),
       'a/e1:k1:true\na/e2:k2:true\na/e3:-:false\nb/e1:-:false',
     );
     // A second call overwrites; an empty list is zero.
@@ -223,12 +259,24 @@ function suite() {
     const again = [{ external_id: 'e1', embedding: JSON.parse(vec(0, 0, 1)), key: 'k9' }];
     assert.equal(mustSql(`select public.collector_set_embeddings(${a}, ${q(JSON.stringify(again))}::jsonb);`), '1');
     assert.equal(mustSql(`select embedding_key from public.jobs where company_id = ${a} and external_id = 'e1';`), 'k9');
+    assert.equal(mustSql('select count(*) from public.job_embeddings;'), '2'); // upserted, not duplicated
+    assert.equal(
+      mustSql(`select (je.embedding operator(extensions.<=>) ${q(vec(0, 0, 1))}::extensions.halfvec) < 1e-6
+        from public.job_embeddings je join public.jobs j on j.id = je.job_id where j.company_id = ${a} and j.external_id = 'e1';`),
+      't',
+    );
     // A wrong dimension raises and writes nothing.
     const bad = [{ external_id: 'e3', embedding: [1, 2, 3], key: 'bad' }];
     const r = sql(`select public.collector_set_embeddings(${a}, ${q(JSON.stringify(bad))}::jsonb);`);
     assert.equal(r.ok, false);
     assert.match(r.stderr, /dimensions/i);
     assert.equal(mustSql(`select embedding_key is null from public.jobs where external_id = 'e3';`), 't');
+    assert.equal(mustSql('select count(*) from public.job_embeddings;'), '2');
+    // Deleting a job (or its company) deletes its embedding.
+    mustSql(`delete from public.jobs where company_id = ${a} and external_id = 'e2';`);
+    assert.equal(mustSql('select count(*) from public.job_embeddings;'), '1');
+    mustSql(`delete from public.companies where id = ${a};`);
+    assert.equal(mustSql('select count(*) from public.job_embeddings;'), '0');
   });
 
   test('match_jobs: fixture is built', () => {

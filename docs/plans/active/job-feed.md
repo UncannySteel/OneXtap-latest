@@ -5,9 +5,9 @@ how that spec lands in *this* repository, the decisions taken where the two
 disagree, and the module contracts each phase is built against. Read it before
 touching `collector/`, `matching/config/` or migration `010`.
 
-Status: **Phases 1 and 2 built and verified locally (2026-12-05); migration
-010 not applied anywhere yet.** Phases 3–5 not started. See "Phase 1 result"
-and "Phase 2 result" below.
+Status: **Phases 1–3 built and verified locally (2026-12-06); migrations 010
+and 011 not applied anywhere and the `embed` function not deployed.** Phases
+4–5 not started. See the "Phase N result" sections.
 
 ---
 
@@ -682,3 +682,81 @@ embedding per text, 384 finite numbers. Never logs a text. `stats()` →
   quota.
 - Logged: counts, ids, timings. Never resume text, skills, or the embedding
   (rule 8). No Opik tracing on these routes.
+
+## Phase 3 result (2026-12-06)
+
+Verified locally end to end: Supabase Postgres + PostgREST, the repo's `embed`
+function in `supabase/edge-runtime:v1.69.6` running the real gte-small, and
+the collector fetching 61 live boards.
+
+- **Collector with embeddings:** 11,151 active jobs embedded in ~8.5 min (726
+  function calls, 0 failures, 4 local CPU cores). The next run: 0 embeddings
+  (unchanged content is not re-embedded) in 25 s. A dictionary version bump
+  re-embedded all 11,151 under one new key.
+- **Acceptance (spec §10):** `npm run feed-acceptance` passes with the SDET
+  fixture (India, remote ok): 50 results, lowest 58, top 20 all `sdet_qa`,
+  every apply URL on an ATS (32) or company (18) domain. The backend, data
+  and frontend fixtures each return 33–50 jobs at ≥ 50.
+- **`match_jobs` speed:** 20–60 ms on the 11k live jobs; 8–78 ms on 100,000
+  synthetic ones (budget 1 s). No vector index.
+- **Storage (free tier):** vectors live in `job_embeddings` (960 B a job,
+  written only when a job is re-embedded). `jobs` settles at 1,658 B a job
+  with the spec's daily `last_seen_at` rewrite (762 B compact). About 2.6 KB
+  a job in all: ~390 MB at the default cap of 150,000 (see the owner question
+  below). Before the split the vector was copied on every daily rewrite.
+- **Free-tier estimate for 3,000 companies:** fetching ~0.4 s a board → ~20
+  min a run at 8 concurrent requests. The first runs embed the backlog at up
+  to `EMBED_MAX_PER_RUN` (20,000) a run; after that, daily changes (~5 %)
+  are a few thousand texts, a few hundred function calls a day, far inside
+  500,000 invocations a month. Hosted gte-small speed is not measured (not
+  deployed); locally it is ~1,300 texts a minute.
+- **`job-detail`:** live Greenhouse, Lever and Ashby postings render (400–650
+  ms, then cached); a posting gone at the ATS returns 410 and the job is
+  marked inactive.
+- **Sanitizer:** a re-emitter; 32 tests plus a fuzz corpus, and a controller
+  probe set (javascript: links incl. tab-split, svg/math/noscript breakouts,
+  attribute breakouts, base/form) all come out inert.
+- **Vercel bundling:** `@vercel/nft` traces `matching/config/*.json` (the
+  loader reads them through `new URL('./config/…', import.meta.url)`).
+
+Controller changes after review: embedding in chunks of 128 saved one by one
+(one failing text no longer loses a whole board); `EMBED_URL` in the test
+harness; `exclude_all` for customer-facing roles (34 pre-sales and support
+roles had an engineering family); "design reviews" out of `design_critique`;
+the embedding key carries only what shapes the text; vectors moved to
+`job_embeddings`.
+
+**Owner decisions needed (before Phase 4 ships):**
+
+1. **Privacy page (rule 8).** Resume-derived text now reaches a new place,
+   transiently: Supabase's `embed` function. The page must say so before the
+   feed ships. Suggested wording, section 02 list:
+   "**Matched for you** sends your resume to our server once, when you build
+   or change your match profile. The server picks out your job titles,
+   seniority and skills and sends a short summary (titles, seniority, skills
+   and your resume summary) to Supabase to compute a match fingerprint. The
+   profile and the fingerprint are returned to your device and kept there;
+   each search sends them back. Nothing is stored on our servers."
+   Section 05: "**Supabase** — sign-in, your account, and computing the
+   match fingerprint for Matched for you (nothing is kept)."
+2. **Storage cap.** At the default `MAX_ACTIVE_JOBS=150000` the feed tables
+   reach ~390 MB, past the 400 MB warning once Supabase's own tables are
+   counted. Either set the repository variable `MAX_ACTIVE_JOBS=120000`
+   (~315 MB), or stop rewriting unchanged rows daily (~260 MB at 150k; a
+   departure from the spec's "set last_seen_at = now()", needing a
+   `deactivated_at` for the 7-day purge).
+3. **Calibration.** `npm run calibrate-matching -- export` against the real
+   project, label `human_label` (0–100) for the 400 rows, then
+   `npm run calibrate-matching -- suggest --in <file>`. Until then the spec's
+   starting values stand; locally many top cosines are 0.90–0.95, so
+   `sim_high` 0.92 saturates the semantic score, and jobs with fewer than 3
+   scored skills (where skill falls back to semantic) can reach 90–100 %.
+
+Carried into Phase 4:
+
+- The same opening is often posted under several ids (Pure Storage lists one
+  QA role three times); group identical company + title + location as
+  "N openings" in the UI.
+- "Why this match?" needs `/api/jobs/explain` to accept a feed job.
+- Non-English postings exist (PayPay, Japanese titles); they get no family
+  and are never matched (spec §12).
