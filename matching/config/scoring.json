@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "notes": "match_jobs scoring (spec section 7). sim_low/sim_high clamp raw gte-small cosine into 0..1; calibrate with scripts/calibrate-matching.mjs. unscored_skills are generic skills left out of skill_score (and of matched/missing) except on jobs in unscored_exempt_families. remote_requires_country: a remote job that names countries only passes remote_ok for users in one of them.",
+  "sim_low": 0.75,
+  "sim_high": 0.92,
+  "weights": { "skill": 0.45, "semantic": 0.40, "title": 0.15 },
+  "title_scores": { "same_level": 1.0, "one_level": 0.7, "unknown": 0.5 },
+  "min_job_skills": 3,
+  "candidates": 400,
+  "min_score": 50,
+  "max_page_size": 50,
+  "remote_requires_country": true,
+  "unscored_skills": ["git", "code_review", "technical_leadership", "jira", "agile", "product_roadmap", "product_discovery", "user_stories", "okrs", "stakeholder_management", "prioritization", "go_to_market", "saas_b2b", "technical_product", "product_tools", "salesforce", "sap"],
+  "unscored_exempt_families": ["product_management"]
+}

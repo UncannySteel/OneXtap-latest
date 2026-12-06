@@ -485,3 +485,200 @@ Carried into Phase 3:
   skills, which change when a dictionary changes but the content hash does
   not. Store the extractor `version` with each embedding and re-embed rows
   whose version differs.
+
+---
+
+## Phase 3 contracts: embeddings and matching
+
+Facts this rests on (checked 2026-12-06):
+
+- Supabase docs: `new Supabase.ai.Session('gte-small')`, `session.run(text,
+  { mean_pool: true, normalize: true })` → 384 numbers, one text per call,
+  input cut at 512 tokens. Edge Function limits: 2 s CPU per worker, 150 s
+  wall clock (free), 256 MB. JavaScript entrypoints are allowed. A function
+  called server to server turns `verify_jwt` off and checks the key itself.
+  The runtime exposes `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_SECRET_KEYS`.
+- Local `supabase/edge-runtime:v1.69.6`: 16 texts of 1,800 characters take
+  ~3.1 s wall. Whether hosted inference counts toward the 2 s CPU limit is not
+  documented, so the client halves a batch that answers 546.
+- transformers.js `Supabase/gte-small` in fp32 gives the same vectors as the
+  edge runtime (cosine 1.00000 on 16 live postings); q8 does not (0.9985).
+- pgvector 0.8.0 locally; `halfvec(384)` halves storage (768 B a row).
+
+### Decision D11: stateless profile, confirmed
+
+`update-match-profile` derives and returns the profile; nothing is stored.
+The profile is ~4 KB (384 numbers rounded to 5 decimals, plus ids), sent with
+each `match-jobs` request: no table, no extra read, rule 8 unchanged. Resume
+text is embedded once per resume change. The server re-normalizes a profile
+embedding it receives; a forged one only changes the sender's own results.
+
+### Files
+
+```
+supabase/migrations/011_job_feed_matching.sql   vector extension, jobs.embedding/embedding_key,
+                                                match_jobs, collector_set_embeddings, collector_cap_cutoff
+supabase/functions/embed/index.ts               Deno entry: the gte-small session + Deno.serve
+supabase/functions/embed/handler.js             auth, validation, batching; testable in Node
+supabase/functions/README.md                    deploy and secrets
+matching/config/scoring.json                    weights, SIM_LOW/HIGH, unscored skills (controller wrote it)
+matching/config/embedding.json                  embedding input layout and model id (controller wrote it)
+matching/scoring.js                             pure: compileScoring, rpcParams, computeMatch (JS mirror of the SQL)
+matching/embedText.js                           pure: jobEmbeddingText, resumeEmbeddingText
+matching/index.js                               + scoring, embedding, labels, embedding texts and key
+server/lib/embedClient.js                       POST to the embed function: batches, retries, 546 halving
+server/lib/feedProfile.js                       resume → profile, profile validation
+server/lib/jobDetail.js                         live posting from the ATS, 1 h cache
+server/lib/sanitizeJobHtml.js                   allowlist re-emitter
+server/routes/feed.js                           the three routes
+collector/sources/*.js                          + fetchPosting(http, slug, externalId), postingHtml(posting)
+collector/{db,sync,runner,run}.js               embedding inside the run, cap cutoff
+scripts/calibrate-matching.mjs                  export / suggest
+scripts/feed-acceptance.mjs                     the spec's end-to-end check
+test/fixtures/resumes/{sdet,backend,data}.json  fictional parsed resumes
+```
+
+New dependency arrows: `server/routes/feed.js` and `server/lib/{feedProfile,jobDetail}.js`
+→ `matching/index.js`, `collector/sources/*.js`, `collector/http.js`;
+`collector/run.js` → `server/lib/embedClient.js`. Still nothing imports
+`server/routes/` or `collector/{sync,runner,db,run}.js` from outside.
+
+### Migration `011_job_feed_matching.sql`
+
+- `create extension if not exists vector with schema extensions;` (Supabase
+  convention). `jobs.embedding extensions.halfvec(384)`, `jobs.embedding_key
+  text` (null until embedded). Needs pgvector ≥ 0.7 (halfvec); the file says
+  how to check (`select extversion from pg_extension where extname = 'vector'`).
+- No vector index unless the 100k test needs one: the hard filters cut the
+  rows first and an exact scan over what is left may meet the budget without
+  an index the size of the table. Measure, then decide; if an index is
+  needed, HNSW `halfvec_cosine_ops` with `hnsw.iterative_scan`.
+- `match_jobs(p_embedding extensions.halfvec(384), p_role_families text[],
+  p_seniority text, p_skills text[], p_countries text[], p_remote_ok boolean,
+  p_params jsonb, p_filters jsonb default '{}', p_min_score integer default
+  50, p_limit integer default 50, p_offset integer default 0)` returns
+  `job_id uuid, company_name text, ats text, title text, location_raw text,
+  countries text[], remote_type text, apply_url text, posted_at timestamptz,
+  seniority text, role_families text[], match integer, skill_score real,
+  semantic_score real, title_score real, cosine real, matched_skills text[],
+  missing_skills text[], location_unknown boolean, total_count bigint`.
+  `p_params` is `rpcParams()` from `matching/scoring.js` (below).
+  1. Hard filters: active; has an embedding; `role_families && p_role_families`;
+     seniority within one level of `p_seniority` by `levels` order, or null;
+     location: countries overlap, or remote and `p_remote_ok` (and, with
+     `remote_requires_country`, no countries or an overlap), or unknown
+     (no countries and not remote: flagged `location_unknown`); filters
+     `remote_only`, `countries` (replaces `p_countries` when non-empty),
+     `posted_within_days`.
+  2. The `candidates` (400) nearest by `embedding <=> p_embedding`.
+  3. `cosine = 1 - distance`; `semantic = clamp((cosine - sim_low) / (sim_high
+     - sim_low), 0, 1)`; scored skills = the job's skills minus
+     `unscored_skills` (all of them on jobs in `unscored_exempt_families`);
+     `skill = |scored ∩ p_skills| / |scored|`, or `semantic` when fewer than
+     `min_job_skills` scored skills; `title` = `same_level` / `one_level` /
+     `unknown` (no job seniority); `match = round(100 * (w_skill*skill +
+     w_semantic*semantic + w_title*title))`.
+  4. `match >= p_min_score`, by match desc then posted_at desc, offset/limit;
+     `total_count` = rows at or above the threshold. `matched_skills` /
+     `missing_skills` from the scored skills, in the job's order.
+  `language sql` or `plpgsql`, `stable`, `set search_path = ''`, executable by
+  `service_role` only.
+- `collector_set_embeddings(p_company_id bigint, p_rows jsonb) returns integer`:
+  `[{ external_id, embedding: number[384], key }]` → update those rows of that
+  company; returns rows updated. `service_role` only.
+- `collector_cap_cutoff(p_max_active integer) returns timestamptz`: the
+  `posted_at` of the `p_max_active`-th newest active job (nulls last), or null
+  when there are fewer. `service_role` only.
+
+### `matching/scoring.js` (pure)
+
+`compileScoring(config.scoring, { levels, skillIds })` validates (throws, naming
+scoring.json). `rpcParams(compiled)` → the `p_params` object:
+`{ sim_low, sim_high, w_skill, w_semantic, w_title, title_same, title_one_level,
+title_unknown, min_job_skills, candidates, levels, unscored_skills,
+unscored_exempt_families, remote_requires_country }`. `computeMatch({ cosine,
+jobSkills, jobFamilies, jobSeniority, profileSkills, profileSeniority }, params)`
+→ `{ match, skill_score, semantic_score, title_score, matched_skills,
+missing_skills }`, the same arithmetic as the SQL (an opt-in Postgres test
+checks they agree), used by the unit tests and by calibration.
+
+### Embedding input, `matching/embedText.js` (pure)
+
+Job: `"{title}. Seniority: {seniority}. Skills: {labels, comma-separated}.
+{description from the first role-section heading in the first start_window,
+else from the start}"`. Resume: `"{up to 3 recent titles joined ' / '}.
+Seniority: {seniority}. Skills: {labels}. {summary, else recent experience
+bullets}"`. Whitespace collapsed, cut to `max_chars` at a word boundary.
+`createExtractor` adds `jobEmbeddingText(job, extracted)`,
+`resumeEmbeddingText(resume, extracted)`, `labels` (id → label) and
+`embeddingVersion` = `${extractor version}.${embedding.version}:${model}`.
+`embedding_key` for a job = `${content_hash}:${embeddingVersion}`.
+
+### `embed` Edge Function
+
+`POST { texts: string[] }` (1–32 strings, each cut to 8,000 characters) →
+`{ embeddings: number[][] }`. Accepts only a project secret: `Authorization:
+Bearer <key>` or `apikey: <key>` equal (constant time) to
+`SUPABASE_SERVICE_ROLE_KEY` or a value of `SUPABASE_SECRET_KEYS`. 401 / 400 /
+405 / 413 with a JSON error; never echoes the texts; logs counts only.
+Deployed with `verify_jwt = false` (`supabase functions deploy embed
+--no-verify-jwt`).
+
+### `server/lib/embedClient.js`
+
+`createEmbedClient({ url, key, fetch, sleep, batchSize = 16, concurrency = 4,
+timeoutMs = 60_000, maxRetries = 3 })` → `{ embed(texts) → number[][],
+stats() }`. Batches of `batchSize`, at most `concurrency` in flight. 429 / 5xx /
+timeout: retry 1 s / 4 s / 16 s, honouring Retry-After. 546 or 413: split
+the batch in half and retry the halves (a single text that still fails
+fails). 400 / 401 / 403: throw `EmbedError` at once. Checks the response: one
+embedding per text, 384 finite numbers. Never logs a text. `stats()` →
+`{ invocations, texts, retries, splits, failures }`. URL: `EMBED_URL`, else
+`${SUPABASE_URL}/functions/v1/embed`; key: `SUPABASE_SERVICE_ROLE_KEY`.
+
+### Collector
+
+- At run start: `cutoff = db.capCutoff(maxActive)` (an error → null, logged).
+  A *new* posting older than `cutoff` (or undated while a cutoff exists) is not
+  inserted: cleanup would delete it, and the next run would insert it again.
+  Counted `jobs_skipped_cap`. (This closes the churn noted in Phase 1.)
+- After a board's writes succeed, every active posting whose stored
+  `embedding_key` differs from its expected key is embedded and saved with
+  `collector_set_embeddings`. Unchanged content keeps its embedding. Failures
+  leave the old embedding (or none) and the key stale, so the next run tries
+  again; they never fail the board. A run embeds at most `EMBED_MAX_PER_RUN`
+  (default 20,000) texts; the rest wait for the next run.
+- Env: `COLLECTOR_EMBED=off`, `EMBED_URL`, `EMBED_BATCH` (16),
+  `EMBED_CONCURRENCY` (4), `EMBED_MAX_PER_RUN`. `collector_runs.embeddings_generated`
+  is the count; notes add `embed_invocations`, `embed_failed`,
+  `embed_deferred`, `jobs_skipped_cap`.
+
+### Routes (`server/routes/feed.js`, all `requireAuth`, no credits)
+
+- `POST /api/feed/update-match-profile` `{ resume: { titles, yearsExperience,
+  skills, summary, experience, cvText }, edits?: { add_skills, remove_skills,
+  countries, remote_ok, role_families, seniority } }` → `{ profile: {
+  version, skills, role_families, seniority, countries, remote_ok, embedding } }`.
+  Skills from `extractResume` over cvText (else summary + bullets + skills),
+  edits applied (unknown skill ids and families dropped), embedding from the
+  embed function. Body limit 300 kb (path-scoped, before `express.json()`).
+- `POST /api/feed/match-jobs` `{ profile, filters?: { min_score, remote_only,
+  countries, posted_within_days }, limit?, offset? }` → `{ jobs, total,
+  params_version }`. Validates the profile (384 finite numbers, re-normalized;
+  known skill ids, families and level; at most 300 skills and 50 countries),
+  `min_score` 50–100, `limit` ≤ 50.
+- `GET /api/feed/job-detail/:id` → `{ id, title, apply_url, html }` with
+  `Cache-Control: private, max-age=3600`. The live posting comes from the
+  ATS (Greenhouse and Lever single-posting endpoints; Ashby's board, cached
+  in-process for an hour). Gone at the ATS (404, or absent from a board that
+  answered) → `jobs.is_active = false` for that row, 410. HTML: Greenhouse is
+  decoded once first; then a re-emitter, not a filter: only `p br ul ol li
+  strong b em i h2 h3 h4 blockquote code pre` and `a` with an http(s) `href`
+  (plus `rel="noopener noreferrer nofollow" target="_blank"`) are written out,
+  all text is escaped, `script style iframe object embed svg math template
+  noscript` lose their content.
+- Each route: per-user in-process limit (profile 30 / hour, match 600 / hour,
+  detail 300 / hour): 429 with Retry-After. Per instance only: a guard, not a
+  quota.
+- Logged: counts, ids, timings. Never resume text, skills, or the embedding
+  (rule 8). No Opik tracing on these routes.

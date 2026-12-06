@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "notes": "Embedding input (spec section 6). Same layout for jobs and resumes, cut to max_chars (gte-small reads at most 512 tokens). The description starts at the first role-section heading when one appears in the first start_window of the text, so company boilerplate does not crowd out the role. model is part of each stored embedding_key: change it and every job is re-embedded.",
+  "model": "gte-small",
+  "max_chars": 1800,
+  "start_window": 0.6,
+  "role_section_headings": ["about the role", "the role", "about this role", "role overview", "what you'll do", "what you will do", "what you'll be doing", "what you will be doing", "your role", "in this role", "responsibilities", "key responsibilities", "your responsibilities", "the opportunity", "about the job", "job description", "the position", "your mission", "what you'll work on"]
+}
