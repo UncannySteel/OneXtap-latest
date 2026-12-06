@@ -189,22 +189,26 @@ the Vercel project needs no change.
 ├── scripts/                   # build:release and its manifest rules; the
 │                              #   application types' e2e override; make-icons.mjs
 │                              #   (every icon PNG from one SVG); smoke-prod.mjs;
-│                              #   one-off data repairs (backfills)
+│                              #   one-off data repairs (backfills); the job feed's
+│                              #   calibrate-matching.mjs and feed-acceptance.mjs (+ lib/)
 ├── collector/                 # Job feed collector (docs/plans/active/job-feed.md):
 │   │                          #   GitHub Actions, daily; writes companies/jobs
 │   ├── run.js runner.js       #   entry (env, wiring) · one run, all injected
-│   ├── sources/               #   one per ATS: fetchBoard + normalize
+│   ├── sources/               #   one per ATS: fetchBoard + normalize; fetchPosting +
+│   │                          #   postingHtml for /api/feed/job-detail
 │   ├── http.js                #   polite client: UA, 2/host, retries, 404 memo
-│   ├── sync.js                #   per-company diff; never deactivates on a failed fetch
+│   ├── sync.js                #   per-company diff; never deactivates on a failed fetch;
+│   │                          #   embeds new/changed postings (stale embedding_key)
 │   ├── db.js                  #   the only file that talks to Supabase
 │   ├── location.js html.js detect.js seed.js
 │   ├── add-companies.js       #   CLI: careers URL or slug → companies
 │   └── companies.seed.csv     #   ats,slug,name — the boards polled
 ├── matching/                  # Job feed extraction (not src/matching/, the fit/rank matcher)
-│   ├── config/                #   dictionaries, data only (JSON, versioned): locations,
-│   │                          #   skills, role_families, seniority
-│   ├── skills.js roles.js seniority.js  # pure: import nothing at all
-│   └── index.js               #   loads config/ with node:fs; createExtractor()
+│   ├── config/                #   data only (JSON, versioned): locations, skills,
+│   │                          #   role_families, seniority, embedding, scoring
+│   ├── skills.js roles.js seniority.js embedText.js scoring.js  # pure: import nothing
+│   └── index.js               #   loads config/ (via import.meta.url, so Vercel bundles
+│                              #   it); createExtractor()
 ├── .github/workflows/
 │   └── collect-jobs.yml       # The collector's daily run (21:30 UTC) + manual dispatch
 ├── api/index.js               # Vercel serverless entry: re-exports the Express app
@@ -212,8 +216,10 @@ the Vercel project needs no change.
 │   ├── schema.sql             # Tables, RLS policies, sign-up trigger
 │   ├── migrations/            # New statements only, for pasting by hand —
 │   │                          #   schema.sql must never be re-run on prod
-│   └── templates/             # Onextap's auth emails, pasted by hand into
-│                              #   Authentication → Emails (README.md says where)
+│   ├── templates/             # Onextap's auth emails, pasted by hand into
+│   │                          #   Authentication → Emails (README.md says where)
+│   └── functions/embed/       # Edge Function: gte-small embeddings, project secret only
+│                              #   (deployed by hand: functions/README.md)
 ├── vite.config.js             # Extension build → dist/
 ├── vite.dashboard.config.js   # Website build  → dist-dashboard/ (dev server on 5173)
 ├── vercel.json                # Runs the website build; rewrites /api/* → api/index.js
@@ -288,9 +294,16 @@ THE TWO CROSS-BOUNDARY IMPORTS INTO THE SERVER:
   server/lib/generationSpend.js ──► src/coverLetterCredits.js   (no deps)
 
 collector/run.js, collector/add-companies.js ──► server/{load-env,logger,supabase}.js
+collector/run.js ──► server/lib/embedClient.js        (imports nothing from server/)
 collector/**  ──► matching/index.js, matching/config/*.json (read with node:fs, never imported)
-                  nothing else outside collector/; nothing imports collector/
-matching/index.js ──► matching/{skills,roles,seniority}.js ──► nothing
+                  nothing else outside collector/
+server/routes/feed.js ──► matching/{index,scoring}.js, collector/http.js,
+                          collector/sources/{greenhouse,lever,ashby}.js (fetchPosting,
+                          postingHtml), server/lib/{embedClient,feedProfile,jobDetail}.js
+                  the only importer of collector/ from outside it; never
+                  collector/{sync,runner,db,run}.js
+matching/index.js ──► matching/{skills,roles,seniority,embedText}.js ──► nothing
+matching/scoring.js ──► nothing
                   nothing under matching/ imports collector/, server/ or src/
 
 extension/background.js   — imports only extension/logger.js and extension/messages/**
@@ -467,6 +480,9 @@ public/content.js         — standalone. Imports nothing at all.
 | A new ATS for the job feed | a file in `collector/sources/` + one line in its `index.js`, and the `ats` checks in a new migration |
 | Countries, cities, remote words for the feed | `matching/config/locations.json` (bump `version`) |
 | Skills, role families, seniority words for the feed | `matching/config/{skills,role_families,seniority}.json` (bump `version`; levels are fixed by `jobs_seniority_check`) |
+| Match weights, SIM_LOW / SIM_HIGH, unscored skills | `matching/config/scoring.json` (suggestions: `npm run calibrate-matching`); the SQL is `match_jobs` in migration `011`, mirrored by `matching/scoring.js` |
+| What text a job or resume is embedded from | `matching/config/embedding.json` (a version bump re-embeds every job) and `matching/embedText.js` |
+| The feed's API | `server/routes/feed.js` (+ `server/lib/{feedProfile,jobDetail,sanitizeJobHtml}.js`) |
 | Ranking behaviour — batch size, the gate, reformulation | `server/jobs/graph.js` |
 | Prompt wording | `server/jobs/prompts/*.md` — **and bump its version in `index.js`** |
 | What gets traced | `server/observability/opik.js` |

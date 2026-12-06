@@ -260,6 +260,19 @@ behind them are in `docs/plans/active/job-feed.md`. To switch it on:
    150000) and `COLLECTOR_BUDGET_MINUTES` (default 40).
 3. The schedule, and the "Run workflow" button, exist only once the workflow
    file is on the default branch. Before that, run `npm run collect` locally.
+4. For matching (Phase 3): apply `supabase/migrations/011_job_feed_matching.sql`
+   (needs pgvector 0.7 or later; the file says how to check), then deploy the
+   embedding function: `supabase functions deploy embed --no-verify-jwt
+   --project-ref <ref>` (`supabase/functions/README.md`). It needs no secret of
+   its own. Optional repository variables: `EMBED_BATCH` (16),
+   `EMBED_CONCURRENCY` (4), `EMBED_MAX_PER_RUN` (20000), `COLLECTOR_EMBED=off`.
+
+The feed's API is `server/routes/feed.js`: `POST /api/feed/update-match-profile`
+(resume → match profile, returned and never stored), `POST /api/feed/match-jobs`
+and `GET /api/feed/job-detail/:id`. Scoring weights live in
+`matching/config/scoring.json`; `npm run calibrate-matching` suggests better
+ones from labelled pairs, and `npm run feed-acceptance` runs the spec's
+end-to-end check against the database in `server/.env`.
 
 Each run records its counts, the database size and any warning in the
 `collector_runs` table. Job descriptions are never stored, only a hash and
