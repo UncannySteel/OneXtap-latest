@@ -546,8 +546,10 @@ New dependency arrows: `server/routes/feed.js` and `server/lib/{feedProfile,jobD
 ### Migration `011_job_feed_matching.sql`
 
 - `create extension if not exists vector with schema extensions;` (Supabase
-  convention). `jobs.embedding extensions.halfvec(384)`, `jobs.embedding_key
-  text` (null until embedded). Needs pgvector ≥ 0.7 (halfvec); the file says
+  convention). `jobs.embedding_key text` (null until embedded) and, after the
+  Phase 3 storage measurement, the vector in its own table
+  `job_embeddings(job_id → jobs on delete cascade, embedding
+  extensions.halfvec(384))`, service role only. Needs pgvector ≥ 0.7 (halfvec); the file says
   how to check (`select extversion from pg_extension where extname = 'vector'`).
 - No vector index unless the 100k test needs one: the hard filters cut the
   rows first and an exact scan over what is left may meet the budget without
