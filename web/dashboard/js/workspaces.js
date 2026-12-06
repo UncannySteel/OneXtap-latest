@@ -1,6 +1,6 @@
 import { riseWords } from './motion.js';
 import { h, fill } from './ui/dom.js';
-import * as jobMatches from './ws/job-matches.js';
+import * as jobBoard from './ws/job-board.js';
 import * as myProfiles from './ws/my-profiles.js';
 import * as answerStudio from './ws/answer-studio.js';
 import * as coverLetter from './ws/cover-letter.js';
@@ -9,7 +9,7 @@ import * as coverLetter from './ws/cover-letter.js';
 // `mount(body, ctx)` and returns `{ unmount() }`; the context carries what a
 // view needs from the shell — see buildContext in main.js.
 const views = {
-  'job-matches': jobMatches,
+  'job-matches': jobBoard,
   'my-profiles': myProfiles,
   'answer-studio': answerStudio,
   'cover-letter': coverLetter,

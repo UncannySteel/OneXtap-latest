@@ -816,3 +816,109 @@ button.chip:hover { border-color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   .spin, .btn.is-busy .icon, .skel { animation: none !important; }
 }
+
+/* ---------- Job Matches: tabs, and Matched for you ---------- */
+.job-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(40px, 7vh, 72px); min-width: 0; }
+.job-panel:focus { outline: none; }
+.job-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: calc(-1 * clamp(14px, 3vh, 36px));
+}
+.job-tab {
+  min-height: 40px;
+  padding: 9px 20px;
+  border: var(--rule) solid var(--bone-line);
+  border-radius: 999px;
+  background: rgba(255,255,255,.55);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+.job-tab:hover { border-color: var(--ink); }
+.job-tab[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--citrine); }
+@media (max-width: 640px) {
+  .job-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .job-tab { padding-inline: 10px; }
+}
+
+/* The role picker: a pill that opens a panel of toggle chips. */
+.rolepick { display: grid; gap: 8px; min-width: 0; }
+.rolepick-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 560px;
+  min-height: 48px;
+  padding: 10px 14px 10px 18px;
+  border: var(--rule) solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: inset 4px 0 0 var(--citrine);
+  transition: box-shadow 0.2s, background 0.2s;
+}
+.rolepick-btn:hover { box-shadow: inset 4px 0 0 var(--citrine), 0 0 0 3px rgba(198,218,67,.5); }
+.rolepick-btn .icon { flex: none; margin-left: 2px; color: var(--ash-deep); transition: transform 0.35s var(--ease); }
+.rolepick-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
+.rolepick-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rolepick-text.is-empty { color: var(--ash-deep); font-weight: 500; }
+.rolepick-count { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--bone-2); color: var(--ash-deep); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+.rolepick-panel {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border: var(--rule) solid var(--bone-line);
+  border-radius: var(--radius);
+  background: rgba(255,255,255,.55);
+}
+.rolepick-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.chip.is-toggle { cursor: pointer; }
+.chip[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+button.chip[aria-disabled="true"]:hover { border-color: var(--bone-line); }
+.chip .chip-count { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+.skill-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.skill-add .f-in { flex: 1 1 220px; max-width: 320px; }
+.apply-err { flex-basis: 100%; }
+.range-row { display: flex; align-items: center; gap: 14px; max-width: 460px; }
+.range { flex: 1; min-width: 0; accent-color: var(--ink); cursor: pointer; }
+.range-out { min-width: 3.2em; padding: 3px 10px; border-radius: 999px; background: var(--ink); color: var(--citrine); font-family: var(--mono); font-size: 12px; text-align: center; }
+.country-chips { display: grid; gap: 10px; justify-items: start; }
+.country-chips select { max-width: 260px; }
+.check-row { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+
+.tag-btn { font: inherit; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.tag-btn:hover { border-color: var(--ink); }
+.openings { display: grid; gap: 6px; margin: 0; padding: 10px 14px 10px 30px; border-radius: var(--radius-sm); background: var(--bone); font-size: 13.5px; }
+.more-row { display: flex; justify-content: center; padding-top: 4px; }
+.job.is-gone { opacity: 0.6; background: var(--bone-2); }
+.job-detail-wrap { padding-top: 12px; border-top: var(--rule) solid var(--bone-line); }
+.job-detail { display: grid; gap: 10px; max-width: 72ch; font-size: 14.5px; line-height: 1.65; overflow-wrap: anywhere; }
+.job-detail h2, .job-detail h3, .job-detail h4 { margin: 8px 0 0; font-family: var(--voice); font-weight: 400; line-height: 1.15; }
+.job-detail h2 { font-size: 1.5rem; }
+.job-detail h3 { font-size: 1.3rem; }
+.job-detail h4 { font-size: 1.1rem; }
+.job-detail p, .job-detail ul, .job-detail ol, .job-detail blockquote, .job-detail pre { margin: 0; }
+.job-detail ul, .job-detail ol { display: grid; gap: 4px; padding-left: 20px; }
+.job-detail blockquote { padding-left: 12px; border-left: 2px solid var(--citrine-deep); color: var(--ash-deep); }
+.job-detail pre { overflow-x: auto; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--bone); }
+.job-detail code { font-family: var(--mono); font-size: 0.9em; }
+.job-detail a { color: var(--ink); text-underline-offset: 3px; }
+.explain-inline { padding: 16px; border: var(--rule) solid var(--bone-line); border-radius: var(--radius-sm); background: var(--bone); }
+@media (max-width: 640px) {
+  .rolepick-btn { font-size: 14px; padding-left: 16px; }
+  .job-top { flex-direction: column-reverse; gap: 8px; }
+  .job-acts .btn { flex: 1 1 100%; justify-content: center; }
+  .rolepick-panel { padding: 12px; }
+}

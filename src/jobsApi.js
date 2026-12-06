@@ -316,10 +316,88 @@ export async function fetchJobLocations() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// The job feed ("Matched for you"): docs/plans/active/job-feed.md, Phase 3
+// contracts. The thrown Error carries `.status` (requestError): the website
+// reads 404 and 503 as "the feed is not deployed", 410 as "job gone", 429 as
+// "slow down". Nothing here stores a profile: the match profile is returned to
+// the caller and lives on the device (CLAUDE.md rule 8).
+// ---------------------------------------------------------------------------
+
+/** A vocabulary read and a page of matches: indexed queries, no model. */
+export const FEED_TIMEOUT_MS = 30000;
+/** Building a match profile embeds resume-derived text, so it is sized like an explain. */
+export const MATCH_PROFILE_TIMEOUT_MS = 60000;
+
+/**
+ * The feed's vocabulary: skill and role labels, levels, countries and limits.
+ * @returns {Promise<{version: string|number, skills: {id: string, label: string}[],
+ *   role_families: {id: string, label: string}[], levels: string[],
+ *   countries: string[], max_roles: number, min_score: number,
+ *   max_page_size: number}>}
+ */
+export async function fetchFeedVocabulary() {
+  return withTimeout(authFetch('/api/feed/vocabulary'), FEED_TIMEOUT_MS, 'Loading the job feed timed out');
+}
+
+/**
+ * Build (or rebuild with edits) the match profile for a parsed resume.
+ * @param {object} params
+ * @param {{titles: string[], yearsExperience: number|null, skills: string[],
+ *   summary: string, experience: object[], cvText: string}} params.resume
+ * @param {{role_families?: string[], seniority?: string, add_skills?: string[],
+ *   remove_skills?: string[]}} [params.edits]
+ * @returns {Promise<{profile: object}>} `profile.role_families` can be empty.
+ */
+export async function updateMatchProfile({ resume, edits } = {}) {
+  return withTimeout(
+    authFetch('/api/feed/update-match-profile', {
+      method: 'POST',
+      body: JSON.stringify({ resume: resume || {}, ...(edits && Object.keys(edits).length ? { edits } : {}) }),
+    }),
+    MATCH_PROFILE_TIMEOUT_MS,
+    'Building your match profile timed out'
+  );
+}
+
+/**
+ * One page of jobs matched to a profile.
+ * @param {{profile: object, filters: {min_score: number, remote_only: boolean,
+ *   posted_within_days: 7|30|null}, limit?: number, offset?: number}} params
+ * @returns {Promise<{jobs: object[], total: number, params_version: string|number}>}
+ */
+export async function matchJobs({ profile, filters, limit = 20, offset = 0 } = {}) {
+  return withTimeout(
+    authFetch('/api/feed/match-jobs', {
+      method: 'POST',
+      body: JSON.stringify({ profile: profile || {}, filters: filters || {}, limit, offset }),
+    }),
+    FEED_TIMEOUT_MS,
+    'Matching jobs timed out'
+  );
+}
+
+/**
+ * A job's description as sanitised HTML. The caller still re-sanitises it
+ * (web/dashboard/js/ui/safe-html.js) before it touches the page.
+ * @param {string} id The feed job id.
+ * @returns {Promise<{id: string, title: string, apply_url: string, html: string}>}
+ */
+export async function fetchJobDetail(id) {
+  return withTimeout(
+    authFetch(`/api/feed/job-detail/${encodeURIComponent(String(id))}`),
+    FEED_TIMEOUT_MS,
+    'Loading the job timed out'
+  );
+}
+
 /**
  * The namespace import, matching `creditManager` in src/creditManager.js so
  * the two client modules are reached the same way: `import { jobsApi } from
  * './jobsApi'`. There is deliberately no default export — a default that
  * aliases this would be a third spelling of one thing.
  */
-export const jobsApi = { rankJobs, explainJob, fetchJobs, fetchJobsMeta, fetchJobLocations };
+export const jobsApi = {
+  rankJobs, explainJob, fetchJobs, fetchJobsMeta, fetchJobLocations,
+  fetchFeedVocabulary, updateMatchProfile, matchJobs, fetchJobDetail,
+};

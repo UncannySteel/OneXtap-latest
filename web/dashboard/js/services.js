@@ -209,9 +209,10 @@ export async function openSubscriptionPortal() {
 // ---------- Leaving ----------
 
 // The keys signing out clears, as the backend's dashboard did: the active
-// profile's flat copy and the profile store. (Resumes and the avatar stay.)
+// profile's flat copy, the profile store and the job feed's match profile
+// (built from the resume). (Resumes and the avatar stay.)
 // The extension keeps its copy, and restoreFromExtension() brings it back.
-const SIGN_OUT_KEYS = ['user_profile', 'onextap_profiles'];
+const SIGN_OUT_KEYS = ['user_profile', 'onextap_profiles', 'onextap_match_profile'];
 
 /** Signs out, clears this browser's profile copy, and goes to the landing page. */
 export async function logOut() {
