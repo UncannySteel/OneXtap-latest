@@ -516,7 +516,7 @@ embedding it receives; a forged one only changes the sender's own results.
 ### Files
 
 ```
-supabase/migrations/011_job_feed_matching.sql   vector extension, jobs.embedding/embedding_key,
+supabase/migrations/011_job_feed_matching.sql   vector extension, job_embeddings, jobs.embedding_key,
                                                 match_jobs, collector_set_embeddings, collector_cap_cutoff
 supabase/functions/embed/index.ts               Deno entry: the gte-small session + Deno.serve
 supabase/functions/embed/handler.js             auth, validation, batching; testable in Node
