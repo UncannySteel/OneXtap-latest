@@ -18,7 +18,7 @@ const SKILL_IDS = new Set(config.skills.skills.map((s) => s.id));
 test('loadMatchingConfig reads the shipped files and createExtractor reports their versions', () => {
   assert.deepEqual(Object.keys(config).sort(), ['embedding', 'role_families', 'scoring', 'seniority', 'skills']);
   assert.equal(x.version, `${config.skills.version}.${config.role_families.version}.${config.seniority.version}`);
-  assert.equal(x.version, '1.1.1');
+  assert.match(x.version, /^\d+\.\d+\.\d+$/);
   assert.ok(DEFAULT_CONFIG_DIR.endsWith('config/'));
 });
 

@@ -28,10 +28,11 @@
 // returns `labels` (Map skill id -> label), jobEmbeddingText(job, extracted)
 // with job = { title, description_text } and extracted = extractJob's result,
 // resumeEmbeddingText(resume, extracted) with resume = { titles, summary,
-// bullets }, `embeddingVersion` = `${version}.${embedding.version}:${model}`
+// bullets }, `embeddingVersion` = `s<skills>.l<seniority>.e<embedding versions>:<model>`
 // and embeddingKey(contentHash) = `${contentHash}:${embeddingVersion}`, which
-// is what jobs.embedding_key stores: change any dictionary version, the
-// embedding layout or the model and every job is re-embedded. config.scoring
+// is what jobs.embedding_key stores: change the skills or seniority version,
+// the embedding layout or the model and every job is re-embedded (a role
+// family edit does not change the text, so it does not). config.scoring
 // (scoring.json) is only read here; matching/scoring.js compiles it.
 //
 // The extract functions never throw on odd input (non-strings give empty
@@ -141,7 +142,9 @@ export function createExtractor(config) {
     const ids = Array.isArray(extracted?.skills) ? extracted.skills : [];
     return ids.map((id) => labels.get(id)).filter((l) => typeof l === 'string');
   };
-  const embeddingVersion = `${version}.${compiled.embedding.version}:${compiled.embedding.model}`;
+  // Only what shapes the embedded text: skills (their labels) and seniority go
+  // into it, role families do not, so a family-rule edit re-embeds nothing.
+  const embeddingVersion = `s${compiled.skills.version}.l${compiled.seniority.version}.e${compiled.embedding.version}:${compiled.embedding.model}`;
 
   function extractResume(resume) {
     const { titles, years, text } = resume ?? {};

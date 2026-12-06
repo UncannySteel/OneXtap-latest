@@ -15,6 +15,8 @@
 //     present, the best `max_hint_families` of them (most hits first, then
 //     family id), else `generic_default`. Anything else gets none: non-
 //     engineering titles are never matched.
+//     A title holding any `exclude_all` phrase (pre-sales, support and other
+//     customer-facing engineering roles) gets no family at all, before 1.
 //  3. `implies` is applied (fullstack adds backend and frontend), and the
 //     result is unique and sorted.
 //
@@ -79,6 +81,7 @@ export function compileRoles(config, skillsCompiled) {
 
   const genericTitles = phraseList(config.generic_titles, '"generic_titles"', { required: true });
   const genericExclude = phraseList(config.generic_exclude ?? [], '"generic_exclude"');
+  const excludeAll = phraseList(config.exclude_all ?? [], '"exclude_all"');
 
   if (!isObject(config.skill_hints)) fail('"skill_hints" must be an object');
   const hints = new Map();
@@ -103,6 +106,7 @@ export function compileRoles(config, skillsCompiled) {
     families,
     genericTitles,
     genericExclude,
+    excludeAll,
     hints,
     minHints: config.min_hint_skills,
     maxFamilies: config.max_hint_families,
@@ -118,6 +122,9 @@ export function roleFamilies(input, compiled) {
   const t = normalize(title.slice(0, 500));
   if (!t) return [];
   const padded = ` ${t} `;
+  // Customer-facing roles ("Specialist Solutions Architect (Security)",
+  // "MLOps Field Engineer") get no family at all, whatever else the title says.
+  if (hasAny(padded, compiled.excludeAll)) return [];
 
   let found = [];
   for (const f of compiled.families.values()) {

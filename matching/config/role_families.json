@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "families": {
     "sdet_qa": {
       "label": "SDET / QA",
@@ -58,6 +58,7 @@
       "title_exclude": ["product marketing","engineer","designer","supply chain","merchandising","pharmacy","sales","recruiter","recruiting","talent acquisition","account executive","account manager","customer success","legal","counsel","accountant","accounting","payroll"]
     }
   },
+  "exclude_all": ["solutions engineer","solution engineer","solutions engineering","solution engineering","solutions architect","solution architect","solutions specialist","solutions consultant","sales engineer","sales engineering","customer engineer","customer engineering","customer success engineer","support engineer","support engineering","field engineer","field engineering","presales","pre sales","account executive"],
   "generic_titles": ["software engineer","software engineering","software development","software developer","software development engineer","sde","swe","developer","programmer","member of technical staff","engineering manager","director of engineering","head of engineering","vp of engineering","vp engineering","engineering director","tech lead","technical lead","founding engineer","product engineer","forward deployed engineer","director engineering","engineering lead","forward deployed engineering","engineer"],
   "generic_exclude": ["sales engineer","sales engineering","solutions engineer","solution engineer","solutions engineering","solutions architect","solution architect","technical solutions","solutions consultant","solutions specialist","support engineer","support engineering","technical support","support specialist","support analyst","customer engineer","customer engineering","customer support","customer success","customer solutions","customer care","field engineer","field engineering","field application","field service","field support","field technician","hardware","mechanical","electrical","electronics","manufacturing","civil engineer","civil engineering","chemical","structural","firmware","embedded","asic","fpga","silicon","rf","optical","thermal","facilities","network engineer","network architect","network operations","network administrator","network technician","network design","data center","datacenter","process","industrial","mechatronics","aerospace","propulsion","avionics","materials","semiconductor","validation","construction","environmental","energy","power","battery","automotive","satellite","laser","photonics","analog","pcb","circuit","audio","broadcast","clinical","biomedical","pre sales","presales","technician","manager of managers","recruiting","recruiter","wireless","antenna","sonar","maintenance","plant","refinery","pipeline integrity","drilling","petroleum","mining","geotechnical","quality control","quality assurance","reliability hardware","account engineer"],
   "skill_hints": {

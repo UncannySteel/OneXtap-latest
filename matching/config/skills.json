@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "skills": [
     {"id":"java","label":"Java","category":"language","synonyms":["java","java 8","java 11","java 17","java 21","j2ee","java ee","jvm"]},
     {"id":"python","label":"Python","category":"language","synonyms":["python","python3","python 3","python2"]},
@@ -237,7 +237,7 @@
     {"id":"ux_design","label":"UX Design","category":"design","synonyms":["ux design","user experience design","ux/ui","ui/ux","interaction design","experience design","human-centered design","human centered design","user-centered design","user centered design","design thinking","information architecture","service design","ux strategy"]},
     {"id":"ui_design","label":"UI Design","category":"design","synonyms":["ui design","visual design","user interface design","graphic design","typography","brand identity","iconography","color theory"]},
     {"id":"motion_design","label":"Motion Design","category":"design","synonyms":["motion design","motion graphics","micro-interactions","microinteractions","lottie","animation design","3d design"]},
-    {"id":"design_critique","label":"Design Collaboration","category":"design","synonyms":["design critique","design reviews","design handoff","dev handoff","cross-functional design","design ops","designops","design operations"]},
+    {"id":"design_critique","label":"Design Collaboration","category":"design","synonyms":["design critique","design handoff","dev handoff","design ops","designops","design operations"]},
     {"id":"ux_writing","label":"UX Writing","category":"design","synonyms":["ux writing","content design","microcopy","content strategy","voice and tone"]},
     {"id":"product_roadmap","label":"Product Roadmap","category":"product","synonyms":["product roadmap","product roadmaps","roadmapping","roadmap planning","product strategy","product vision","product lifecycle","product development lifecycle"]},
     {"id":"product_discovery","label":"Product Discovery","category":"product","synonyms":["product discovery","customer discovery","customer interviews","jobs to be done","jtbd","opportunity solution tree","continuous discovery","market research","competitive analysis"]},

@@ -95,7 +95,7 @@ test('resume layout: up to 3 titles, summary preferred over bullets', () => {
 test('createExtractor adds labels, embedding texts, version and key', () => {
   const x = createExtractor(config);
   assert.equal(x.labels.get('python'), 'Python');
-  assert.equal(x.embeddingVersion, `${x.version}.${config.embedding.version}:gte-small`);
+  assert.equal(x.embeddingVersion, `s${config.skills.version}.l${config.seniority.version}.e${config.embedding.version}:gte-small`);
   assert.equal(x.embeddingKey('abc'), `abc:${x.embeddingVersion}`);
   const j = { title: 'Senior QA Engineer', description_text: 'You will write Python and Selenium tests.' };
   const e = x.extractJob(j);

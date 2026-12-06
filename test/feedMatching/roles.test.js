@@ -204,3 +204,13 @@ test('a vetoed family match still falls back to the generic title rule', () => {
   assert.deepEqual(fam('Senior Software Engineer, Marketing Technology'), ['backend']);
   assert.deepEqual(fam('Hardware Test Engineer'), []);
 });
+
+test('exclude_all: customer-facing engineering roles get no family', () => {
+  for (const t of ['Specialist Solutions Architect (Security)', 'MLOps Field Engineer', 'Support Engineer, AI & Automations',
+    'Data Engineering Solutions Specialist', 'Senior Customer Engineer AI', 'Solution Engineering Manager (Acquisition)', 'Sales Engineer']) {
+    assert.deepEqual(fam(t, ['python', 'kubernetes', 'terraform', 'spark', 'airflow']), [], t);
+  }
+  // Not customer-facing: unaffected.
+  assert.deepEqual(fam('Data Engineer'), ['data_engineering']);
+  assert.ok(fam('Forward Deployed Engineer', ['java', 'spring_boot', 'postgresql']).includes('backend'));
+});
