@@ -9,6 +9,16 @@
 //   * Jobs are deactivated only after every upsert succeeded, so a partial
 //     write never hides postings that are still live.
 //   * Descriptions are hashed and thrown away. They are never stored.
+//   * Embeddings (optional, Phase 3): after the board's writes succeeded,
+//     every posting whose stored embedding_key differs from the expected one
+//     (`embeddingKey(hash)`: content hash plus dictionary/model versions) is
+//     embedded and saved; unchanged content keeps its vector. It runs within
+//     a run-wide `embedBudget` ({ remaining }); the excess waits for the next
+//     run. A failure leaves the key stale (so the next run retries) and never
+//     fails the board; one warning per board, counts only, never a text.
+//   * With a `cutoff` (the posted_at of the newest-N boundary), a NEW posting
+//     older than it, or undated, is not inserted: cleanup would delete it and
+//     the next run would insert it again. Existing rows are never touched.
 
 import { createHash } from 'node:crypto';
 
@@ -29,6 +39,10 @@ function empty(status, reason) {
     jobsUpdated: 0,
     jobsUnchanged: 0,
     jobsDeactivated: 0,
+    jobsSkippedCap: 0,
+    embedded: 0,
+    embedFailed: 0,
+    embedDeferred: 0,
     changed: [],
   };
 }
@@ -55,7 +69,18 @@ function extraction(extract, job, company) {
   }
 }
 
-export async function syncCompany({ db, company, source, result, runIso, log, extract }) {
+// Postings embedded and saved together (see embedStale).
+const EMBED_CHUNK = 128;
+
+const BELOW_CUTOFF = (job, cutoffMs) => {
+  const at = job.posted_at ? Date.parse(job.posted_at) : NaN;
+  return Number.isNaN(at) || at < cutoffMs;
+};
+
+export async function syncCompany({
+  db, company, source, result, runIso, log, extract,
+  cutoff = null, embedder = null, embedText, embeddingKey, embedBudget,
+}) {
   if (!result.ok) {
     const failures = company.consecutive_failures + 1;
     try {
@@ -102,11 +127,17 @@ export async function syncCompany({ db, company, source, result, runIso, log, ex
       (await db.listCompanyJobs(company.id)).map((row) => [row.external_id, row]),
     );
 
+    const cutoffMs = cutoff ? Date.parse(cutoff) : NaN;
     const rows = [];
+    const kept = []; // { job, hash, extracted, before } of every row written
     let extractThrows = 0;
     for (const job of jobs.values()) {
       const hash = contentHash(job);
       const before = existing.get(job.external_id);
+      if (!before && !Number.isNaN(cutoffMs) && BELOW_CUTOFF(job, cutoffMs)) {
+        out.jobsSkippedCap += 1;
+        continue;
+      }
       if (!before) {
         out.jobsNew += 1;
         out.changed.push({ external_id: job.external_id, content_hash: hash });
@@ -118,6 +149,7 @@ export async function syncCompany({ db, company, source, result, runIso, log, ex
       }
       const { value: extracted, threw } = extraction(extract, job, company);
       if (threw) extractThrows += 1;
+      kept.push({ job, hash, extracted, before });
       // Identical keys on every row: PostgREST bulk upserts need them. No
       // description_text (never stored); id and first_seen_at are left to the
       // column defaults / existing values. role_families, seniority and
@@ -160,9 +192,50 @@ export async function syncCompany({ db, company, source, result, runIso, log, ex
       jobCount: jobs.size,
       name: company.name ? undefined : (result.companyName || undefined),
     });
+
+    if (embedder && typeof embedText === 'function' && typeof embeddingKey === 'function') {
+      await embedStale({ db, company, embedder, embedText, embeddingKey, embedBudget, kept, out, log });
+    }
   } catch (err) {
     log?.error('could not write board', { ats: company.ats, slug: company.slug, err });
     return empty('failed', 'db');
   }
   return out;
+}
+
+// Embeds the postings whose stored key is stale and saves the vectors. Never
+// throws: whatever goes wrong is counted in out.embedFailed.
+async function embedStale({ db, company, embedder, embedText, embeddingKey, embedBudget, kept, out, log }) {
+  const stale = kept.filter(({ hash, before }) => before?.embedding_key !== embeddingKey(hash));
+  if (stale.length === 0) return;
+  const room = embedBudget ? Math.max(0, Math.floor(embedBudget.remaining)) : stale.length;
+  const take = Math.min(stale.length, room);
+  if (embedBudget) embedBudget.remaining -= take; // before any await: workers share it
+  out.embedDeferred = stale.length - take;
+  const todo = stale.slice(0, take);
+  // Chunks, each embedded and saved on its own: a text that still fails after
+  // the client's retries and splits costs its chunk, not the whole board (847
+  // postings at one board today), and the next run redoes only what failed.
+  let lastErr = null;
+  for (let i = 0; i < todo.length; i += EMBED_CHUNK) {
+    const batch = todo.slice(i, i + EMBED_CHUNK);
+    try {
+      const texts = batch.map(({ job, extracted }) => embedText(job, extracted));
+      const vectors = await embedder.embed(texts);
+      if (!Array.isArray(vectors) || vectors.length !== batch.length) throw new Error('embedder returned the wrong count');
+      const updated = await db.setEmbeddings(company.id, batch.map(({ job, hash }, j) => (
+        { external_id: job.external_id, embedding: vectors[j], key: embeddingKey(hash) })));
+      out.embedded += Number.isFinite(updated) ? updated : batch.length;
+    } catch (err) {
+      out.embedFailed += batch.length;
+      lastErr = err;
+    }
+  }
+  if (lastErr) {
+    // Counts and the error only: the message of an EmbedError holds no text.
+    log?.warn('could not embed some postings', {
+      ats: company.ats, slug: company.slug, count: out.embedFailed,
+      errName: lastErr?.name, reason: lastErr?.reason, status: lastErr?.status,
+    });
+  }
 }

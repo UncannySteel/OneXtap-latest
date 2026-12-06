@@ -5,7 +5,11 @@
 #
 # Required repository secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 # Optional repository variables: MAX_ACTIVE_JOBS (default 150000),
-# COLLECTOR_BUDGET_MINUTES (default 40). Unset means the default.
+# COLLECTOR_BUDGET_MINUTES (default 40), EMBED_BATCH (16), EMBED_CONCURRENCY
+# (4), EMBED_MAX_PER_RUN (20000), COLLECTOR_EMBED (`off` skips embeddings).
+# Unset means the default. Embeddings go through the `embed` Edge Function
+# (supabase/functions/embed) at ${SUPABASE_URL}/functions/v1/embed; the same
+# service-role secret authenticates the call.
 #
 # GitHub runs the schedule, and offers "Run workflow" (workflow_dispatch),
 # only once this file is on the default branch. Until it is merged, run the
@@ -45,4 +49,8 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           MAX_ACTIVE_JOBS: ${{ vars.MAX_ACTIVE_JOBS }}
           COLLECTOR_BUDGET_MINUTES: ${{ vars.COLLECTOR_BUDGET_MINUTES }}
+          EMBED_BATCH: ${{ vars.EMBED_BATCH }}
+          EMBED_CONCURRENCY: ${{ vars.EMBED_CONCURRENCY }}
+          EMBED_MAX_PER_RUN: ${{ vars.EMBED_MAX_PER_RUN }}
+          COLLECTOR_EMBED: ${{ vars.COLLECTOR_EMBED }}
           LOG_LEVEL: info

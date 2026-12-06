@@ -13,6 +13,7 @@
 const PAGE = 1000; // Supabase caps one response at 1000 rows by default.
 const UPSERT_CHUNK = 500;
 const SEED_CHUNK = 500;
+const EMBEDDING_CHUNK = 50; // 50 x 384 numbers is ~200 KB of JSON a call
 const DEACTIVATE_CHUNK = 100; // ids travel in the URL of an `in.(...)` filter
 
 function check(method, error) {
@@ -88,7 +89,7 @@ export function createDb(client) {
     async listCompanyJobs(companyId) {
       return readAll('listCompanyJobs', () => client
         .from('jobs')
-        .select('external_id, content_hash, is_active')
+        .select('external_id, content_hash, is_active, embedding_key')
         .eq('company_id', companyId)
         .order('id', { ascending: true }));
     },
@@ -98,6 +99,30 @@ export function createDb(client) {
         const { error } = await client.from('jobs').upsert(part, { onConflict: 'company_id,external_id' });
         check('upsertJobs', error);
       }
+    },
+
+    // rows: [{ external_id, embedding: number[384], key }] -> rows updated.
+    async setEmbeddings(companyId, rows) {
+      let count = 0;
+      for (const part of chunks(rows, EMBEDDING_CHUNK)) {
+        const { data, error } = await client.rpc('collector_set_embeddings', {
+          p_company_id: companyId,
+          p_rows: part,
+        });
+        check('setEmbeddings', error);
+        count += Number(data) || 0;
+      }
+      return count;
+    },
+
+    // posted_at of the maxActive-th newest active job, or null.
+    async capCutoff(maxActive) {
+      const { data, error } = await client.rpc('collector_cap_cutoff', { p_max_active: maxActive });
+      check('capCutoff', error);
+      const at = firstRow(data);
+      if (at == null) return null;
+      const ms = Date.parse(at);
+      return Number.isNaN(ms) ? null : new Date(ms).toISOString();
     },
 
     async deactivateJobs(companyId, ids) {

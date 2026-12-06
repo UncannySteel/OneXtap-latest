@@ -78,6 +78,10 @@ export const HARNESS_ENV = Object.freeze({
   // Supabase
   SUPABASE_URL: UNREACHABLE_URL,
   SUPABASE_SERVICE_ROLE_KEY: 'harness-dummy-service-role-key',
+  // The embed Edge Function (server/lib/embedClient.js). Unset, so its URL is
+  // derived from SUPABASE_URL (/functions/v1/embed) and a Supabase fake can
+  // serve it.
+  EMBED_URL: undefined,
 
   // Dodo Payments. DODO_PAYMENTS_BASE_URL stays unset: with `environment`
   // also passed, the SDK constructor throws "Ambiguous URL". The guards

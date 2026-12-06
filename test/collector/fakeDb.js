@@ -17,6 +17,8 @@ export function createFakeDb({
     companies: [],
     jobs: [],
     upserts: [], // every batch handed to upsertJobs, as received
+    embeddingCalls: [], // { companyId, rows } for every setEmbeddings call
+    capCutoffCalls: [], // the maxActive of every capCutoff call
     sizeBytes,
     cleanupResult,
     fail,
@@ -46,6 +48,8 @@ export function createFakeDb({
       role_families: [],
       seniority: null,
       skills: [],
+      embedding: null,
+      embedding_key: null,
       ...j,
     };
     db.jobs.push(row);
@@ -99,7 +103,8 @@ export function createFakeDb({
       enter('listCompanyJobs');
       return db.jobs
         .filter((j) => j.company_id === companyId)
-        .map(({ external_id, content_hash, is_active }) => ({ external_id, content_hash, is_active }));
+        .map(({ external_id, content_hash, is_active, embedding_key }) => (
+          { external_id, content_hash, is_active, embedding_key: embedding_key ?? null }));
     },
     async upsertJobs(rows) {
       enter('upsertJobs');
@@ -114,6 +119,29 @@ export function createFakeDb({
         if (at) Object.assign(at, r);
         else addJob({ ...r });
       }
+    },
+    async setEmbeddings(companyId, rows) {
+      enter('setEmbeddings');
+      db.embeddingCalls.push({ companyId, rows });
+      let n = 0;
+      for (const r of rows) {
+        const at = db.jobs.find((j) => j.company_id === companyId && j.external_id === r.external_id);
+        if (!at) continue;
+        at.embedding = r.embedding;
+        at.embedding_key = r.key;
+        n += 1;
+      }
+      return n;
+    },
+    // posted_at of the maxActive-th newest active job (nulls last), else null.
+    async capCutoff(maxActive) {
+      enter('capCutoff');
+      db.capCutoffCalls.push(maxActive);
+      const active = db.jobs.filter((j) => j.is_active).sort((a, b) => {
+        if (!a.posted_at || !b.posted_at) return (a.posted_at ? 0 : 1) - (b.posted_at ? 0 : 1);
+        return a.posted_at < b.posted_at ? 1 : a.posted_at > b.posted_at ? -1 : 0;
+      });
+      return active.length < maxActive ? null : (active[maxActive - 1].posted_at ?? null);
     },
     async deactivateJobs(companyId, ids) {
       enter('deactivateJobs');

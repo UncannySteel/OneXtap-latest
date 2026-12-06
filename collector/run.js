@@ -7,6 +7,11 @@
 // when server/supabase.js loads, so that, db.js and the sources are imported
 // dynamically, only after the two required variables are known to be set.
 // The matching dictionaries (matching/config/*.json) are loaded once per run.
+//
+// Embeddings: unless COLLECTOR_EMBED=off (or the Supabase URL/key give no
+// embed function address), postings are embedded through the `embed` Edge
+// Function (server/lib/embedClient.js). EMBED_URL, EMBED_BATCH (16),
+// EMBED_CONCURRENCY (4) and EMBED_MAX_PER_RUN (20000) tune it.
 
 import '../server/load-env.js';
 import { log } from '../server/logger.js';
@@ -34,6 +39,7 @@ async function main() {
     { loadSeedFile },
     { runCollector },
     { createExtractor, loadMatchingConfig },
+    { createEmbedClient, resolveEmbedConfig },
   ] = await Promise.all([
     import('../server/supabase.js'),
     import('./db.js'),
@@ -42,6 +48,7 @@ async function main() {
     import('./seed.js'),
     import('./runner.js'),
     import('../matching/index.js'),
+    import('../server/lib/embedClient.js'),
   ]);
 
   const seed = loadSeedFile();
@@ -51,6 +58,22 @@ async function main() {
   // run than a run that writes empty skills over every job.
   const extractor = createExtractor(loadMatchingConfig());
   clog.info('matching dictionaries loaded', { version: extractor.version });
+
+  let embedder;
+  const embedMaxPerRun = positiveNumber(process.env.EMBED_MAX_PER_RUN, 20_000);
+  if (String(process.env.COLLECTOR_EMBED ?? '').toLowerCase() === 'off') {
+    clog.info('embedding is off (COLLECTOR_EMBED=off)');
+  } else {
+    const target = resolveEmbedConfig(process.env);
+    if (target) {
+      const batchSize = positiveNumber(process.env.EMBED_BATCH, 16);
+      const concurrency = positiveNumber(process.env.EMBED_CONCURRENCY, 4);
+      embedder = createEmbedClient({ ...target, batchSize, concurrency, log: clog });
+      clog.info('embedding on', { batch: batchSize, concurrency, max_per_run: embedMaxPerRun, version: extractor.embeddingVersion });
+    } else {
+      clog.warn('embedding is off: no embed function address (set SUPABASE_URL or EMBED_URL)');
+    }
+  }
 
   const { exitCode } = await runCollector({
     db: createDb(supabaseAdmin),
@@ -63,6 +86,10 @@ async function main() {
         description_text: job.description_text,
         company: { name: company.name, slug: company.slug },
       }),
+    embedder,
+    embedText: (job, extracted) => extractor.jobEmbeddingText(job, extracted),
+    embeddingKey: extractor.embeddingKey,
+    embedMaxPerRun,
     log: clog,
     budgetMs: positiveNumber(process.env.COLLECTOR_BUDGET_MINUTES, 40) * 60_000,
     maxActive: positiveNumber(process.env.MAX_ACTIVE_JOBS, 150_000),

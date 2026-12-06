@@ -323,3 +323,160 @@ test('without extract every row carries empty skills, families and seniority', a
   for (const row of db.upserts.flat()) assert.deepEqual(pick(row), EMPTY);
   assert.notEqual(db.upserts[0][0].skills, db.upserts[0][1].skills, 'rows do not share one array');
 });
+
+// ------------------------------------------------------------ embeddings
+
+function fakeEmbedder({ fail = null } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async embed(texts) {
+      calls.push(texts);
+      if (fail) throw fail;
+      return texts.map((t) => [t.length]);
+    },
+  };
+}
+
+const embedText = (job, extracted) => `${job.title}|${job.description_text}|${extracted.seniority}`;
+const keyOf = (version) => (hash) => `${hash}:${version}`;
+
+function embedSetup(opts = {}) {
+  const s = setup(opts);
+  const embedder = opts.embedder ?? fakeEmbedder();
+  let version = opts.version ?? 'v1';
+  const budget = opts.budget;
+  const sync = (result, extra = {}) => syncCompany({
+    db: s.db, company: { ...s.company }, source, result, runIso: RUN, log: s.log,
+    extract: () => ({ skills: [], role_families: [], seniority: 'senior' }),
+    embedder, embedText, embeddingKey: (h) => keyOf(version)(h), embedBudget: budget, ...extra,
+  });
+  return { ...s, embedder, sync, setVersion: (v) => { version = v; } };
+}
+
+test('new postings are embedded and saved with their key; the board is ok', async () => {
+  const { db, embedder, sync } = embedSetup();
+  const a = { id: 1, title: 'A' };
+  const b = { id: 2, title: 'B' };
+  const out = await sync(ok([a, b]));
+  assert.equal(out.status, 'ok');
+  assert.deepEqual([out.embedded, out.embedFailed, out.embedDeferred], [2, 0, 0]);
+  assert.equal(embedder.calls.length, 1);
+  assert.deepEqual(embedder.calls[0], ['A|D|senior', 'B|D|senior']);
+  assert.equal(db.jobs[0].embedding_key, `${hashOf(a)}:v1`);
+  assert.deepEqual(db.jobs[1].embedding, ['B|D|senior'.length]);
+  // it happens after the board's writes
+  assert.ok(db.calls.indexOf('setEmbeddings') > db.calls.indexOf('markCompanySuccess'));
+});
+
+test('unchanged content is not re-embedded: a second sync makes zero embed calls', async () => {
+  const { db, embedder, sync } = embedSetup();
+  const postings = [{ id: 1 }, { id: 2 }];
+  await sync(ok(postings));
+  assert.equal(embedder.calls.length, 1);
+  const again = await sync(ok(postings));
+  assert.equal(embedder.calls.length, 1, 'no second embed call');
+  assert.equal(db.embeddingCalls.length, 1);
+  assert.deepEqual([again.embedded, again.embedFailed, again.embedDeferred], [0, 0, 0]);
+});
+
+test('changed content is re-embedded, the rest is not', async () => {
+  const { db, embedder, sync } = embedSetup();
+  await sync(ok([{ id: 1 }, { id: 2, desc: 'old' }]));
+  const out = await sync(ok([{ id: 1 }, { id: 2, desc: 'new' }]));
+  assert.equal(out.embedded, 1);
+  assert.deepEqual(embedder.calls[1], ['T|new|senior']);
+  assert.equal(db.jobs[1].embedding_key, `${hashOf({ id: 2, desc: 'new' })}:v1`);
+});
+
+test('a changed embedding key version re-embeds everything', async () => {
+  const { embedder, sync, setVersion, db } = embedSetup();
+  await sync(ok([{ id: 1 }, { id: 2 }]));
+  setVersion('v2');
+  const out = await sync(ok([{ id: 1 }, { id: 2 }]));
+  assert.equal(out.embedded, 2);
+  assert.equal(embedder.calls.length, 2);
+  assert.ok(db.jobs.every((j) => j.embedding_key.endsWith(':v2')));
+});
+
+test('an embed failure keeps the board ok, the key stale, and warns once with counts only', async () => {
+  const boom = Object.assign(new Error('embed function answered 503'), { name: 'EmbedError', status: 503 });
+  const embedder = fakeEmbedder({ fail: boom });
+  const { db, log, sync } = embedSetup({ embedder });
+  const out = await sync(ok([{ id: 1, desc: 'SECRET-DESC' }, { id: 2 }]));
+  assert.equal(out.status, 'ok');
+  assert.deepEqual([out.embedded, out.embedFailed], [0, 2]);
+  assert.equal(db.jobs.length, 2);
+  assert.ok(db.jobs.every((j) => j.embedding_key === null));
+  const warns = log.entries.filter((e) => e.level === 'warn');
+  assert.equal(warns.length, 1);
+  assert.equal(warns[0].fields.count, 2);
+  assert.ok(!JSON.stringify(log.entries).includes('SECRET-DESC'));
+  assert.equal(db.companies[0].last_job_count, 2, 'markCompanySuccess still ran');
+  // next run, service back: stale keys are retried
+  embedder.embed = async (t) => t.map(() => [1]);
+  const retry = await sync(ok([{ id: 1, desc: 'SECRET-DESC' }, { id: 2 }]));
+  assert.equal(retry.embedded, 2);
+});
+
+test('a setEmbeddings failure is also counted, not fatal', async () => {
+  const { sync, log } = embedSetup({ db: { fail: { setEmbeddings: true } } });
+  const out = await sync(ok([{ id: 1 }]));
+  assert.deepEqual([out.status, out.embedFailed, out.embedded], ['ok', 1, 0]);
+  assert.equal(log.entries.filter((e) => e.level === 'warn').length, 1);
+});
+
+test('the shared budget defers the excess, and later companies see what is left', async () => {
+  const budget = { remaining: 3 };
+  const first = embedSetup({ budget });
+  const out1 = await first.sync(ok([{ id: 1 }, { id: 2 }]));
+  assert.deepEqual([out1.embedded, out1.embedDeferred], [2, 0]);
+  assert.equal(budget.remaining, 1);
+  const out2 = await first.sync(ok([{ id: 3 }, { id: 4 }, { id: 5 }]));
+  assert.deepEqual([out2.embedded, out2.embedDeferred], [1, 2]);
+  assert.equal(budget.remaining, 0);
+  const out3 = await first.sync(ok([{ id: 3 }, { id: 4 }, { id: 5 }]));
+  assert.deepEqual([out3.embedded, out3.embedDeferred], [0, 2]);
+  assert.equal(first.embedder.calls.length, 2, 'no call when the budget is empty');
+  assert.equal(out3.status, 'ok');
+});
+
+test('without an embedder nothing is embedded and the outcome has zero counts', async () => {
+  const { db, run } = setup();
+  const out = await run(ok([{ id: 1 }]));
+  assert.deepEqual([out.embedded, out.embedFailed, out.embedDeferred, out.jobsSkippedCap], [0, 0, 0, 0]);
+  assert.ok(!db.calls.includes('setEmbeddings'));
+});
+
+test('cutoff: old and undated new postings are skipped; existing rows are never touched', async () => {
+  const { db, company, embedder } = embedSetup();
+  const cutoff = '2026-11-01T00:00:00.000Z';
+  const oldSource = { ...source };
+  const dated = { 1: '2026-12-01T00:00:00.000Z', 2: '2026-10-01T00:00:00.000Z', 3: null, 4: cutoff, 5: '2026-10-15T00:00:00.000Z' };
+  oldSource.normalize = (p) => ({ ...source.normalize(p), posted_at: dated[p.id] });
+  // 5 exists already (old, but known): kept and updated; its embedding still happens
+  db.addJob({ company_id: company.id, ats: 'greenhouse', external_id: '5', content_hash: 'old', posted_at: dated[5] });
+  const out = await syncCompany({
+    db, company: { ...company }, source: oldSource, result: ok([1, 2, 3, 4, 5].map((id) => ({ id }))), runIso: RUN, log: null,
+    cutoff, embedder, embedText, embeddingKey: keyOf('v1'),
+  });
+  assert.equal(out.status, 'ok');
+  assert.equal(out.jobsSkippedCap, 2);
+  assert.equal(out.jobsNew, 2);
+  assert.equal(out.jobsUpdated, 1);
+  assert.deepEqual(db.jobs.map((j) => j.external_id).sort(), ['1', '4', '5']);
+  assert.deepEqual(out.changed.map((c) => c.external_id).sort(), ['1', '4', '5']);
+  assert.equal(db.jobs.find((j) => j.external_id === '5').is_active, true);
+  assert.equal(out.embedded, 3, 'skipped postings are not embedded');
+});
+
+test('a null cutoff skips nothing, and a skipped posting is not a vanished one', async () => {
+  const { db, company, run } = setup();
+  await run(ok([{ id: 1 }]));
+  const cut = await syncCompany({
+    db, company: { ...company }, source, result: ok([{ id: 1 }, { id: 2 }]), runIso: RUN, log: null, cutoff: '2030-01-01T00:00:00.000Z',
+  });
+  assert.equal(cut.jobsSkippedCap, 1, 'id 2 is new and old');
+  assert.equal(cut.jobsDeactivated, 0);
+  assert.equal(db.jobs.find((j) => j.external_id === '1').is_active, true);
+});

@@ -1,6 +1,6 @@
-// Entry point of the job-feed matching dictionaries: reads the three JSON
-// configs in matching/config/ and builds the extractor the collector (and,
-// later, the server) calls.
+// Entry point of the job-feed matching dictionaries: reads the JSON configs
+// in matching/config/ and builds the extractor the collector and the server
+// call.
 //
 //   const x = createExtractor(loadMatchingConfig());
 //   x.extractJob({ title, description_text, company: { name, slug } })
@@ -24,6 +24,16 @@
 // union over the three most recent titles (generic titles fall back on the
 // resume's skills).
 //
+// Embedding (matching/embedText.js, config/embedding.json): the extractor also
+// returns `labels` (Map skill id -> label), jobEmbeddingText(job, extracted)
+// with job = { title, description_text } and extracted = extractJob's result,
+// resumeEmbeddingText(resume, extracted) with resume = { titles, summary,
+// bullets }, `embeddingVersion` = `${version}.${embedding.version}:${model}`
+// and embeddingKey(contentHash) = `${contentHash}:${embeddingVersion}`, which
+// is what jobs.embedding_key stores: change any dictionary version, the
+// embedding layout or the model and every job is re-embedded. config.scoring
+// (scoring.json) is only read here; matching/scoring.js compiles it.
+//
 // The extract functions never throw on odd input (non-strings give empty
 // results). loadMatchingConfig and createExtractor throw, naming the file and
 // the reason, on a missing, unparsable or invalid config. This is the only
@@ -34,17 +44,32 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileSkills, extractSkills } from './skills.js';
 import { compileRoles, roleFamilies } from './roles.js';
+import { compileEmbedding, jobEmbeddingText, resumeEmbeddingText } from './embedText.js';
 import { compileSeniority, jobSeniority, resumeSeniority } from './seniority.js';
 
 export const DEFAULT_CONFIG_DIR = fileURLToPath(new URL('./config/', import.meta.url));
-const FILES = { skills: 'skills.json', role_families: 'role_families.json', seniority: 'seniority.json' };
+const FILES = {
+  skills: 'skills.json',
+  role_families: 'role_families.json',
+  seniority: 'seniority.json',
+  embedding: 'embedding.json',
+  scoring: 'scoring.json',
+};
 const RECENT_TITLES = 3;
 
+// The default directory is read through `new URL('./config/<name>',
+// import.meta.url)`, written out, because that is the form Vercel's file
+// tracer (@vercel/nft) follows: the server's feed routes load these files in
+// a serverless function, and a path built from a variable would leave them
+// out of the bundle. (server/jobs/prompts/index.js does the same.)
 function readJson(dir, name) {
-  const path = `${String(dir).replace(/[\\/]+$/, '')}/${name}`;
+  const isDefault = dir === DEFAULT_CONFIG_DIR;
+  const path = isDefault
+    ? fileURLToPath(new URL(`./config/${name}`, import.meta.url))
+    : `${String(dir).replace(/[\\/]+$/, '')}/${name}`;
   let raw;
   try {
-    raw = readFileSync(path, 'utf8');
+    raw = isDefault ? readFileSync(new URL(`./config/${name}`, import.meta.url), 'utf8') : readFileSync(path, 'utf8');
   } catch (err) {
     throw new Error(`${name}: cannot read ${path}: ${err.code ?? err.message}`, { cause: err });
   }
@@ -55,7 +80,7 @@ function readJson(dir, name) {
   }
 }
 
-/** Reads and validates the three configs. Returns { skills, role_families, seniority }. */
+/** Reads and validates the configs. Returns { skills, role_families, seniority, embedding, scoring }. */
 export function loadMatchingConfig(dir = DEFAULT_CONFIG_DIR) {
   const config = {};
   for (const [key, file] of Object.entries(FILES)) config[key] = readJson(dir, file);
@@ -69,6 +94,7 @@ function compileAll(config) {
     skills,
     roles: compileRoles(config?.role_families, skills),
     seniority: compileSeniority(config?.seniority),
+    embedding: compileEmbedding(config?.embedding),
   };
 }
 
@@ -110,6 +136,13 @@ export function createExtractor(config) {
     };
   }
 
+  const labels = new Map([...compiled.skills.skills.values()].map((s) => [s.id, s.label]));
+  const labelsOf = (extracted) => {
+    const ids = Array.isArray(extracted?.skills) ? extracted.skills : [];
+    return ids.map((id) => labels.get(id)).filter((l) => typeof l === 'string');
+  };
+  const embeddingVersion = `${version}.${compiled.embedding.version}:${compiled.embedding.model}`;
+
   function extractResume(resume) {
     const { titles, years, text } = resume ?? {};
     const list = Array.isArray(titles) ? titles.filter((x) => typeof x === 'string' && x.trim()) : [];
@@ -125,5 +158,29 @@ export function createExtractor(config) {
     };
   }
 
-  return { extractJob, extractResume, version };
+  return {
+    extractJob,
+    extractResume,
+    version,
+    labels,
+    embeddingVersion,
+    embeddingKey: (contentHash) => `${contentHash}:${embeddingVersion}`,
+    jobEmbeddingText(job, extracted) {
+      return jobEmbeddingText({
+        title: job?.title,
+        seniority: extracted?.seniority,
+        skillLabels: labelsOf(extracted),
+        description: job?.description_text,
+      }, compiled.embedding);
+    },
+    resumeEmbeddingText(resume, extracted) {
+      return resumeEmbeddingText({
+        titles: resume?.titles,
+        seniority: extracted?.seniority,
+        skillLabels: labelsOf(extracted),
+        summary: resume?.summary,
+        bullets: resume?.bullets,
+      }, compiled.embedding);
+    },
+  };
 }

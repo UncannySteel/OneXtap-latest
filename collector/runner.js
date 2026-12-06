@@ -6,6 +6,13 @@
 // companies (oldest-checked first, so a run cut short by the time budget
 // resumes where the last one stopped), sync each, then trim the table and
 // record the totals and the database size.
+//
+// Embeddings (optional): with an `embedder` ({ embed(texts) }, plus `embedText`
+// and `embeddingKey`), every sync embeds its stale postings, all drawing on
+// one run-wide budget of `embedMaxPerRun` texts. The run starts by asking the
+// database for the cap cutoff (the posted_at of the maxActive-th newest
+// active job) so that new postings older than it are not inserted only to be
+// cleaned up again; a failure there means no cutoff, not a failed run.
 
 import { syncCompany } from './sync.js';
 
@@ -40,6 +47,10 @@ export async function runCollector({
   inactiveDays = 7,
   concurrency = 8,
   extract,
+  embedder,
+  embedText,
+  embeddingKey,
+  embedMaxPerRun = 20_000,
 }) {
   const stats = {
     companies_total: 0,
@@ -52,6 +63,10 @@ export async function runCollector({
     jobs_deactivated: 0,
     jobs_deleted: 0,
     seed_inserted: 0,
+    embeddings_generated: 0,
+    embed_failed: 0,
+    embed_deferred: 0,
+    jobs_skipped_cap: 0,
   };
 
   let runId;
@@ -71,6 +86,14 @@ export async function runCollector({
     const companies = interleave(await db.listCompanies({ ats: Object.keys(sources) }));
     stats.companies_total = companies.length;
 
+    let cutoff = null;
+    try {
+      cutoff = (await db.capCutoff(maxActive)) ?? null;
+    } catch (err) {
+      log.warn('could not read the cap cutoff; inserting without one', { err });
+    }
+    const embedBudget = { remaining: embedMaxPerRun };
+
     const runIso = now().toISOString();
     const startedAt = now().getTime();
     let next = 0;
@@ -85,7 +108,9 @@ export async function runCollector({
         try {
           const source = sources[company.ats];
           const result = await source.fetchBoard(http, company.slug);
-          outcome = await syncCompany({ db, company, source, result, runIso, log, extract });
+          outcome = await syncCompany({
+            db, company, source, result, runIso, log, extract, cutoff, embedder, embedText, embeddingKey, embedBudget,
+          });
           if (outcome.status === 'failed') {
             log.warn('board failed', {
               ats: company.ats,
@@ -106,6 +131,10 @@ export async function runCollector({
           stats.jobs_updated += outcome.jobsUpdated;
           stats.jobs_unchanged += outcome.jobsUnchanged;
           stats.jobs_deactivated += outcome.jobsDeactivated;
+          stats.embeddings_generated += outcome.embedded ?? 0;
+          stats.embed_failed += outcome.embedFailed ?? 0;
+          stats.embed_deferred += outcome.embedDeferred ?? 0;
+          stats.jobs_skipped_cap += outcome.jobsSkippedCap ?? 0;
         } else {
           stats.companies_failed += 1;
         }
@@ -138,6 +167,10 @@ export async function runCollector({
       `companies_total=${stats.companies_total}`,
       `companies_skipped_budget=${stats.companies_skipped_budget}`,
       `seed_inserted=${stats.seed_inserted}`,
+      `embed_invocations=${embedder?.stats?.()?.invocations ?? 0}`,
+      `embed_failed=${stats.embed_failed}`,
+      `embed_deferred=${stats.embed_deferred}`,
+      `jobs_skipped_cap=${stats.jobs_skipped_cap}`,
     );
     if (sizeMb !== null && sizeMb > WARN_MB) {
       const warning = `WARNING: database is ${sizeMb.toFixed(1)} MB, above the ${WARN_MB} MB warning line (free tier 500 MB)`;
@@ -152,7 +185,7 @@ export async function runCollector({
       jobs_updated: stats.jobs_updated,
       jobs_deactivated: stats.jobs_deactivated,
       jobs_deleted: stats.jobs_deleted,
-      embeddings_generated: null,
+      embeddings_generated: embedder ? stats.embeddings_generated : null,
       notes: notes.join('; '),
     });
   } catch (err) {
