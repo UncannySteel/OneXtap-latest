@@ -762,3 +762,346 @@ Carried into Phase 4:
 - "Why this match?" needs `/api/jobs/explain` to accept a feed job.
 - Non-English postings exist (PayPay, Japanese titles); they get no family
   and are never matched (spec §12).
+
+---
+
+## Phase 4 contracts: "Matched for you" and SmartRecruiters
+
+Owner's additions (2026-12-06): a **role picker**. The user chooses which
+roles are listed; it exists to make the role accurate. Skills still come from
+the resume, and every job still shows its match percentage. Everything else
+follows spec §9.
+
+Facts this rests on (checked live 2026-12-06):
+
+- SmartRecruiters needs no key. `GET https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=100&offset=N`
+  → `{ offset, limit, totalFound, content[] }`. `limit` is capped at 100
+  silently, and the newest `releasedDate` comes first. An unknown slug answers
+  200 with `totalFound: 0`.
+- A list entry has `id`, `name`, `uuid`, `refNumber`, `company { identifier,
+  name }`, `releasedDate` (ISO), `location { city, region, country
+  (lowercase ISO-2), remote, hybrid, fullLocation }`, `experienceLevel`,
+  `visibility`, `language { code }` and `ref`. There is **no description**.
+  `fullLocation` can hold empty parts ("Guarulhos, , Brazil").
+- `GET .../postings/{id}` returns the above plus `postingUrl`, `applyUrl` and
+  `active`, and `jobAd.sections.{companyDescription, jobDescription,
+  qualifications, additionalInformation}`, each `{ title, text }` with `text`
+  in HTML. An unknown id is a 404 (JSON `RESOURCE_NOT_FOUND`).
+- Ubisoft2 lists French postings (spec §12 puts non-English out of scope).
+  `language.code` is `en`, `en-GB`, `fr`, ….
+
+### SmartRecruiters is 1 + N calls: what keeps N small
+
+There is no description in the list, so every posting needs a detail call.
+BoschGroup alone lists 5,128 postings, and at 2 requests a second per host
+that would be 40 minutes. So:
+
+1. **Unchanged postings are carried, not refetched.** Every list field that
+   could change is on the stored row: `title`, `location_raw` and `posted_at`
+   (`releasedDate`). When all three are unchanged and the row's embedding key
+   is current, the posting is *carried*. No detail call is made, and the stored
+   `content_hash`, `skills`, `role_families`, `seniority` and `apply_url` are
+   kept.
+2. **A weekly refresh** catches edits that leave the list fields alone. A
+   posting is refetched anyway when `(dayIndex + fnv1a32(id)) % 7 === 0`, so
+   each posting is refetched about once a week, spread evenly over the days.
+3. **A per-board cap.** At most `maxDetails` (default 400,
+   `COLLECTOR_SR_MAX_DETAILS`) detail calls per board per run. Changed known
+   postings come first, then new ones, newest first. A known posting over the
+   cap is carried. A new one over the cap is left for a later run
+   (`deferred`).
+4. **The cutoff.** A new posting whose `releasedDate` is older than the run's
+   cap cutoff, or which has none while a cutoff exists, is never
+   detail-fetched. Sync would skip it anyway.
+5. **Non-English and non-public postings** are dropped at the list:
+   `language.code` must start with `en` when it is present, and `visibility`
+   must be `PUBLIC` when it is present.
+
+### Collector (agent G)
+
+- **`collector/sources/smartrecruiters.js`**
+  - `default { ats: 'smartrecruiters', hosts: ['api.smartrecruiters.com'],
+    wantsKnownJobs: true, fetchBoard, probeBoard, normalize, fetchPosting,
+    postingHtml }`.
+  - `fetchBoard(http, slug, { known, cutoff, today, maxDetails = 400,
+    refreshDays = 7 } = {})`:
+    - `known` is a `Map(external_id → { title, location_raw, posted_at,
+      apply_url, content_hash, fresh })`. `today` is
+      `Math.floor(epochMs / 86_400_000)`.
+    - It pages until `offset >= totalFound`, an empty page arrives, or 50
+      pages have been read (then `truncated: true`).
+    - **Any failed page fails the board** (`ok: false`, with `reason` as the
+      other sources do). A partial list would deactivate live jobs.
+    - A detail that is a 404, or `active === false`, means the posting is
+      gone: it is dropped.
+    - Any other detail failure carries the posting if it is known and defers
+      it if it is new.
+    - When at least 4 detail calls were made and half or more failed with
+      something other than a 404, the board fails with `reason:
+      'detail_failures'`, so nothing is touched.
+    - It returns `{ ok: true, postings, attempts, companyName, truncated,
+      stats: { listed, carried, detailed, detailFailed, skippedLanguage,
+      skippedCutoff, deferred } }`.
+    - A posting is the list entry plus either `_detail` (the detail JSON) or
+      `_carry: { apply_url }`.
+  - `probeBoard(http, slug)` reads the first page only and makes no detail
+    calls. It returns `ok` with `postings` as the filtered entries and
+    `companyName`, or `ok: false` with `reason: 'no postings'` when
+    `totalFound` is 0. add-companies calls `source.probeBoard ??
+    source.fetchBoard`.
+  - `normalize(posting, { slug })` gives the usual job shape:
+    - `title` is `name`, cleaned.
+    - `location_raw` is `fullLocation`, tidied: empty parts and repeated
+      commas removed. If `fullLocation` is missing it is built from
+      city, region and country.
+    - `countries` and `remote_type` come from `parseLocation({ text, title,
+      countryHints: [country upper], workplace })`. `workplace` is `remote`
+      when `remote`, `hybrid` when `hybrid`, `onsite` when both are `false`,
+      and null otherwise.
+    - `posted_at` is `releasedDate`.
+    - With `_detail`: `description_text` is `htmlToText` of jobDescription,
+      then qualifications, then additionalInformation (companyDescription is
+      left out: it describes the company, not the role). `apply_url` is
+      `applyUrl`, else `postingUrl`, else
+      `https://jobs.smartrecruiters.com/{slug}/{id}`, and must be http(s).
+    - With `_carry`: `description_text: null`, `apply_url: _carry.apply_url`
+      and `carried: true`.
+    - With neither, it returns `null`.
+  - `fetchPosting(http, slug, externalId)` → `{ ok, posting }`. A 404 or an
+    `active: false` posting is `{ ok: false, reason: 'not_found' }`.
+  - `postingHtml(posting)` gives each of jobDescription, qualifications,
+    additionalInformation and companyDescription (in that order, empty ones
+    skipped) as `<h3>{escaped title}</h3>{text}`.
+- **`collector/sources/index.js`** registers it.
+- **`collector/db.js`**: `listCompanyJobs` also selects `title,
+  location_raw, posted_at, apply_url, skills, role_families, seniority`.
+- **`collector/runner.js`**: for a source with `wantsKnownJobs`:
+  - It reads `existingRows = db.listCompanyJobs(company.id)` first. A throw
+    fails that company with `'db'`, and the board is not fetched.
+  - It builds `known`, where `fresh` is `!embedder || !embeddingKey ||
+    row.embedding_key === embeddingKey(row.content_hash)`.
+  - It calls `fetchBoard(http, slug, { known, cutoff, today, maxDetails })`,
+    then `syncCompany({ ..., existingRows })`.
+  - The runner's `stats` add `detail_calls` (the sum of `result.stats.detailed`),
+    and the notes add `detail_calls=` and `jobs_carried=`.
+  - `runCollector` takes `srMaxDetails`, and run.js reads
+    `COLLECTOR_SR_MAX_DETAILS`.
+- **`collector/sync.js`**:
+  - `syncCompany` accepts `existingRows`, which replaces its own read.
+  - A job with `carried === true` and no stored row is skipped, counted in
+    `jobsSkippedCarry`. It should not happen.
+  - One that has a stored row is written with the stored `content_hash`,
+    `skills`, `role_families` and `seniority` (no extraction), counts as
+    unchanged and `jobsCarried`, and is never embedded.
+  - Everything else is as before.
+- **`collector/add-companies.js`**: `probeBoard` when the source has one.
+- **Tests and fixtures:**
+  - live fixtures `test/fixtures/ats/smartrecruiters-*.json`: one list page
+    (trimmed to about 15 entries, with at least one remote, hybrid,
+    non-English and empty-part location) and two details;
+  - `test/collector/smartrecruiters.test.js`: normalize, paging, carry,
+    refresh, cap, cutoff, language, detail failure rules and the probe;
+  - additions to `sync.test.js`, `runner.test.js` and
+    `addCompanies.test.js`.
+- **Untouched:** the other sources' behaviour, and migration 010's checks
+  (`smartrecruiters` is already allowed).
+
+### Server and matching (agent H)
+
+- **`matching/config/role_families.json`** goes to version 3. Every family gets
+  `target_title`, the title its jobs are posted under, which leads the
+  embedding text when that role is chosen:
+
+  | Family | `target_title` |
+  |---|---|
+  | sdet_qa | QA Automation Engineer / SDET |
+  | backend | Backend Software Engineer |
+  | frontend | Frontend Engineer |
+  | fullstack | Full Stack Engineer |
+  | mobile | Mobile Engineer |
+  | devops_sre | DevOps / Site Reliability Engineer |
+  | data_engineering | Data Engineer |
+  | data_science_ml | Data Scientist / Machine Learning Engineer |
+  | security | Security Engineer |
+  | product_design | Product Designer |
+  | product_management | Product Manager |
+
+  `compileRoles` requires it (a non-empty string of at most 80 characters).
+  `createExtractor()` adds `families: [{ id, label, target_title }]` in
+  config order. No job is re-embedded: the families are not in the job text
+  or the key.
+- **`server/lib/feedProfile.js`**:
+  - `edits.role_families` is the user's choice, at most `MAX_ROLES = 3`
+    known ids. More gives a FeedInputError: "Choose at most 3 roles".
+    Unknown ids are dropped, as now.
+  - When the choice holds at least one known id, the families are exactly
+    that choice, and the resume embedding text leads with the chosen
+    families' `target_title`s in place of the resume's titles (the rest of
+    the text is unchanged).
+  - The profile gains `role_source: 'chosen' | 'resume'`. `validateProfile`
+    ignores it.
+- **`GET /api/feed/vocabulary`** (`requireAuth`, a limiter of 120 an hour,
+  `Cache-Control: private, max-age=3600`) returns `{ version:
+  embeddingVersion, skills: [{ id, label }] (sorted by label), role_families:
+  [{ id, label }], levels: [...], countries: [ISO-2...] (from
+  locations.json), max_roles: 3, min_score, max_page_size }`. The client
+  rebuilds a cached profile whose `version` differs from it.
+- **`server/lib/feedSources.js`** holds `FEED_SOURCES = { greenhouse, lever,
+  ashby }`, each `{ fetchPosting, postingHtml }`. The controller adds
+  smartrecruiters after agent G lands.
+- **`server/lib/feedJobDetail.js`**: `feedJobDetails()` is the one
+  lazily built detail service, `createJobDetailService({ db:
+  createJobDetailDb(supabaseAdmin), sources: FEED_SOURCES, http:
+  createHttpClient() })`, shared by the job-detail route and explain so they
+  share one cache. A seam `setFeedJobDetailsForTest(svc | null)` comes with
+  it. feed.js uses it unless an override supplies `details`, `db`, `sources`
+  or `http`.
+- **`POST /api/jobs/explain`**: a `job.feedJobId` (a UUID) marks a feed job.
+  - The live description is read **before the spend**, through
+    `feedJobDetails().getDetail(id)`.
+  - A 410 or 404 is answered as is. Anything other than 200 gives a 502:
+    "The employer's job board did not answer. Try again shortly."
+  - None of those spends a credit, and the model is never called.
+  - On 200, the description is `htmlToText(body.html)` (collector/html.js),
+    capped as now, with `descriptionQuality: 'full'`, and `job_listings` is
+    not read.
+  - A malformed `feedJobId` is a 400.
+  - Everything else (spend, refund, prompts, Opik, `job.jobId`) is unchanged.
+- **Tests:** feedProfile (chosen roles: the families, the lead text, the
+  over-3 error, `role_source`), feedRoutes (vocabulary: shape, auth, cache
+  header), jobExplainCharging (a feed job: 410 without a charge, 502 without
+  a charge, 200 with the description from the detail service), a
+  roles/extractor test for `target_title`, and the route snapshot.
+
+### Website (agent I)
+
+- **`web/dashboard/js/ws/job-board.js`** is the `job-matches` workspace's view
+  from now on (in `js/workspaces.js`).
+  - A tab list (`role="tablist"`) holds **Matched for you** (`feed`, the
+    default) and **AI ranking** (`rank`, the existing `job-matches.js`,
+    unchanged).
+  - The choice is kept in the dashboard's UI storage (`dashboard.jobs.tab`).
+  - It mounts one at a time and unmounts the other.
+  - A sub-view's context is `{ ...ctx, switchJobTab(id) }`.
+- **`web/dashboard/js/ws/fit-explanation.js`** holds `explanationBody(data,
+  snippet)` and `severityTone`, moved out of job-matches.js unchanged.
+  job-matches.js imports them, and that is its only change.
+- **`web/dashboard/js/ws/matched-for-you.js`** is the view, in sections
+  built with `section()`:
+  1. **Resume.** The same resume switcher, drop zone and upload flow as Job
+     Matches.
+  2. **Your match profile** (the profile bar):
+     - **Roles to list:** the role picker. A pill button shows the chosen
+       labels and opens an inline panel of the 11 families as toggle chips
+       (`aria-pressed`), at most 3. The resume's own families are marked
+       "from your resume". A "Use my resume's roles" reset clears the
+       choice. Its hint reads: "Only jobs in these roles are listed. Your
+       skills still come from your resume."
+     - **Seniority:** a select of the levels: Intern, Junior, Mid-level,
+       Senior, Staff, Principal, Manager.
+     - **Skills:** chips with a remove button, 12 shown with "+N more", and an
+       add field with a datalist of the vocabulary's labels.
+     - **Update profile** is enabled when the draft differs. It calls
+       update-match-profile with `edits { role_families?, seniority?,
+       add_skills, remove_skills }`, and the edits are kept per resume.
+     - A one-line disclosure: "Building this profile sends your resume to
+       our server, and a summary of it to Supabase, once. The profile is kept
+       on this device."
+     - If the resume yields no role, the picker opens with "Choose the roles
+       you want listed."
+  3. **Filters:**
+     - **Minimum match:** a range from 50 to 100, step 1, default 50,
+       applied on `change`.
+     - **Countries:** chips plus a select to add one, with names from
+       `Intl.DisplayNames`. The default is the active My Profiles profile's
+       country when it resolves to a code in the vocabulary, else the region
+       of `navigator.language`, else none.
+     - **Include remote jobs** (`profile.remote_ok`, default on).
+     - **Remote only.**
+     - **Posted within:** any, 7 or 30 days.
+     - Filters apply at once (debounced by 300 ms): there is no model in the
+       request. Countries and remote_ok go into the profile sent to
+       match-jobs, not into `filters`.
+  4. **Matches:**
+     - "N jobs at X% or more". Cards are grouped by lower-cased
+       `company_name|title|location_raw`: the best match represents the
+       group, labelled "N openings", with a disclosure listing each apply
+       link.
+     - A card holds:
+       - the title;
+       - company · location ("Remote" when `remote_type` is remote and
+         there is no location) · posted (relative);
+       - the match badge `{match}%`, `tag` tone by band: 80+ `ink` (strong),
+         65–79 `olive` (good), 50–64 plain (neutral);
+       - up to 5 matched-skill chips (olive, by label);
+       - the missing skills, subtle ("Also asks for: …", muted, at most 5);
+       - "Location not stated" when `location_unknown`;
+       - **Apply on company site** (a solid link, `target=_blank`,
+         `rel=noopener noreferrer`, http(s) only);
+       - **View details** (a toggle);
+       - **Why this match?** (ghost, with a "1 credit" or "ready" cost note).
+     - "Show more" pages by 20 (offset) until the total or 400.
+  5. **Job detail:** inside the card. It loads `GET
+     /api/feed/job-detail/:id` and renders it with **`ui/safe-html.js`**:
+     DOMParser into an inert document, then a rebuild with
+     `document.createElement` for `p br ul ol li strong b em i h2 h3 h4
+     blockquote code pre a` only, and text nodes for the rest. `a` keeps an
+     http(s) `href` only, plus `rel` and `target`. **No `innerHTML` with
+     network data.** A 410 says "This job is no longer listed." and greys the
+     card. Other errors offer Try again.
+  6. **Why this match?:** `explainJob({ job: { feedJobId, title, company,
+     location, isRemote }, corpus: resume.corpus, resumeProfile })`. The
+     result is rendered inside the card with `explanationBody`, one at a
+     time, and credits are refreshed quietly afterwards, as in Job Matches.
+     403 and 503 messages come from the server.
+- **Empty and failure states:**
+  - **No resume:** the drop zone.
+  - **Building:** "Reading your resume…" with a skeleton.
+  - **A failed build:** a note with Try again.
+  - **Zero results:** "No jobs reach X% for this profile right now", with
+    one-tap suggestions: lower the minimum (when it is above 50), turn on
+    remote, add a country, choose other roles.
+  - **A 503, or a 404 from the route** (the feed is not deployed yet): "Matched
+    for you isn't available yet." with a button to AI ranking.
+  - **A 429:** the server's message.
+- **Device state** (rule 8: web localStorage only, through the dashboard's
+  `storage`). The key `onextap_match_profile` holds `{ v: 1, byResume: {
+  [resumeId]: { basis: sourceHash + '|' + parsedAt, edits, profile, builtAt }
+  }, settings: { countries, remote_ok, min_score, remote_only,
+  posted_within_days } }`.
+  - Entries for resumes no longer in the library are pruned.
+  - A profile is rebuilt when its basis or vocabulary version changes, and
+    otherwise never automatically.
+  - Signing out removes the key (`SIGN_OUT_KEYS` in services.js), and
+    deleting the account clears it with the rest.
+  - The view keeps the last results at module scope, as Job Matches does,
+    so switching tabs does not refetch.
+- **`src/jobsApi.js`** gains four functions:
+  - `buildMatchProfile({ resume, edits })` (30 s);
+  - `matchFeedJobs({ profile, filters, limit, offset })` (20 s);
+  - `fetchFeedJobDetail(id)` (20 s);
+  - `fetchFeedVocabulary()` (20 s).
+
+  They use the file's authFetch and error handling; a thrown error carries
+  `.status`, and nothing uses `chrome`. The resume sent is `{ titles,
+  yearsExperience, skills, summary, experience, cvText }` from the stored
+  record.
+- **Styles** go in `css/workspaces.css` on the existing tokens and classes
+  (`.job`, `.chips`, `.chip[aria-pressed]`, `.tag-*`, `.note`). There is no
+  new library, colour or font.
+- **Tests:** `web/tests/matched-for-you.spec.js` (Playwright, stubs in the
+  spec or stubs.js) covers:
+  - the tab switch;
+  - a profile built from a seeded resume;
+  - the role picker sending `edits.role_families` and the next match using
+    the chosen roles;
+  - the filters reaching the request body;
+  - the badge bands;
+  - grouping;
+  - the detail rendered safely (a `<script>` and an `onerror` stay inert);
+  - a 410 on detail;
+  - Why this match? sending `feedJobId` and showing the analysis;
+  - the zero-result and unavailable states.
+
+  The repo has no DOM library and none is added, so the Playwright spec is
+  the safe renderer's test.
