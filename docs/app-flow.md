@@ -592,6 +592,54 @@ which the cards say ("partly AI-scored"). A clean result is cached for 6 hours, 
 for 30 minutes, a keyword-only one not at all. Real-run timings: 8 to 23 s a
 rank, about 0.4 s from the cache; one "Explain my fit" took 6 s.
 
+### 7.1 Matched for you (the job feed)
+
+Job Matches opens on two tabs: **Matched for you** (the default since Phase 4
+of `docs/plans/active/job-feed.md`) and **AI ranking** (everything above,
+unchanged). The tab is remembered in `dashboard.jobs.tab`.
+
+```text
+Pick a resume from the library (or upload one, as in §3.2)
+        │
+        ├─ GET /api/feed/vocabulary          skill and role labels, levels, countries
+        └─ POST /api/feed/update-match-profile   only when this resume has no profile on the
+                 device yet (or the dictionaries changed): the resume's titles, skills,
+                 summary, experience and text → { skills, role_families, seniority, embedding }
+                 returned, kept in onextap_match_profile, never stored on a server
+        │
+        ▼
+Profile bar: Roles to list (up to 3 of 11; the resume's own are marked), seniority, skills
+        │   "Update profile" → update-match-profile again with the edits. Chosen roles
+        │   are the only ones listed, and their usual job title leads the match text, so
+        │   the semantic score aims at that role; skills still come from the resume.
+        ▼
+Filters (applied at once, no model): minimum match 50–100, countries (start: the
+profile's country, else the browser's region), include remote, remote only,
+posted within 7 / 30 days / any
+        │
+        ▼
+POST /api/feed/match-jobs  (profile + filters; 20 a page, up to 400)
+        │   cards: match % (80+ strong, 65–79 good, 50–64 neutral), matched skills,
+        │   what else it asks for, "N openings" for the same company/title/place
+        ├─ Apply on company site ──► the ATS posting in a new tab (the extension fills it)
+        ├─ View details ──► GET /api/feed/job-detail/:id, live from the ATS, rebuilt
+        │                    from an allowlist (js/ui/safe-html.js); gone → "no longer listed"
+        └─ Why this match? ──► POST /api/jobs/explain with { feedJobId }: the server reads
+                 the live description first (gone: 410, nothing charged), then charges and
+                 explains exactly as Explain my fit does
+```
+
+Failure states say what happened: no resume (the drop zone), a failed build
+(Try again), no job at the minimum (lower it, add a country, turn on remote,
+choose other roles), and the feed not deployed yet (404 or 503: "isn't
+available yet", with a button to AI ranking).
+
+**Not checked on real services.** Exercised against stubs (the e2e spec) and,
+on 2026-12-06, against the real server with a local Supabase Postgres, the
+real `embed` function and live ATS boards (sign-in stubbed). Not against the
+dev or production project, and "Why this match?" only against stubs (no
+model key here).
+
 ---
 
 ## 8. Upgrade, cancellation and billing (the plan panel)
@@ -789,6 +837,8 @@ already tested.
 | `onextap_tutorial_seen` | web | The dashboard's tour, done |
 | `onextap_avatar_<user id>` | web | The avatar chosen on this device |
 | `dashboard.dock` | web | Where the dashboard's dock sits |
+| `dashboard.jobs.tab` | web | Job Matches' open tab: Matched for you or AI ranking |
+| `onextap_match_profile` | web: `localStorage` | Matched for you: each resume's match profile (roles, seniority, skill ids and its embedding) and the edits made to it, and the filters. Cleared on sign-out |
 | `sb-<project ref>-auth-token` | web: `localStorage`; extension: `chrome.storage.local` | The Supabase session |
 | `coverHandoff:<uuid>` | extension: `chrome.storage.session` | A job from the job-page button: 30 minutes or one read, whichever first; gone when the browser closes |
 | `onextap_cover_handoff` | web: the tab's `sessionStorage` | That handoff's id, until the Cover Letter workspace takes it |

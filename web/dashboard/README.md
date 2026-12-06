@@ -33,8 +33,8 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 | `js/config.js` | The workspaces (add one here and it gets a button, a dock entry and a `#/<id>` route), the popup's old `?view=` names, and the plans |
 | `js/services.js` | **The backend boundary**: session, sign-in redirect, account, credits, plan and billing portal, avatar, log out, account deletion, extension sync |
 | `js/workspaces.js` | Mounts the workspace for a route from `js/ws/<id>.js` |
-| `js/ws/` | The workspaces: `job-matches`, `my-profiles`, `answer-studio`, `cover-letter` |
-| `js/ui/` | Shared UI: `dom` (the `h()` builder), `controls`, the profile and resume `switchers`, `file-drop`, the `fabrication` notice |
+| `js/ws/` | The workspaces: `job-board` (Job Matches: the tabs **Matched for you**, `matched-for-you`, and **AI ranking**, `job-matches`), `my-profiles`, `answer-studio`, `cover-letter`; `fit-explanation` renders an Explain my fit answer for both job tabs |
+| `js/ui/` | Shared UI: `dom` (the `h()` builder), `controls`, the profile and resume `switchers`, `file-drop`, the `fabrication` notice, `safe-html` (a job description from another company, rebuilt from an allowlist; never `innerHTML`) |
 | `js/subscription.js` | The plan panel: Standard, Pro renewing, Pro ending (with "Keep Pro"), Pro without dates; upgrade, switch, billing |
 | `js/settings.js` | Settings dropdown (keyboard + outside-click handling) |
 | `js/tour.js` | The first-run tour |

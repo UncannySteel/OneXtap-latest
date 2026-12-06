@@ -5,9 +5,9 @@ how that spec lands in *this* repository, the decisions taken where the two
 disagree, and the module contracts each phase is built against. Read it before
 touching `collector/`, `matching/config/` or migration `010`.
 
-Status: **Phases 1–3 built and verified locally (2026-12-06); migrations 010
-and 011 not applied anywhere and the `embed` function not deployed.** Phases
-4–5 not started. See the "Phase N result" sections.
+Status: **Phases 1–4 built and verified locally (2026-12-06); migrations 010
+and 011 not applied anywhere and the `embed` function not deployed.** Phase 5
+(optional) not started. See the "Phase N result" sections.
 
 ---
 
@@ -1105,3 +1105,95 @@ that would be 40 minutes. So:
 
   The repo has no DOM library and none is added, so the Playwright spec is
   the safe renderer's test.
+
+## Phase 4 result (2026-12-06)
+
+Verified locally end to end. The setup:
+
+- the real Express server;
+- a local Supabase Postgres with PostgREST;
+- the repo's `embed` function running the real gte-small;
+- live ATS boards;
+- the real dashboard in Chromium, with only sign-in and the credits API
+  stubbed.
+
+**SmartRecruiters** works without a key. The fields were checked against
+live responses and saved as fixtures.
+
+- **First run.** All 69 boards succeeded in 3.5 min: 1,436 new
+  SmartRecruiters jobs from 1,435 detail calls, all embedded with 0
+  failures.
+- **Next run.** 30 s, with 1,214 postings carried and 223 detail calls (the
+  weekly refresh's seventh plus the new postings).
+- **Outages.** A board stops after 8 hard detail failures, instead of
+  retrying for up to an hour.
+- **Job detail.** A live description takes 0.69 s, then 4 ms from the
+  cache.
+
+**Role picker.** With chosen roles, the profile lists only those families.
+The families' `target_title` leads the resume text, which measurably aims
+the match at the role. Same resume and country, chosen roles, top-20 page:
+
+| Resume → chosen role | Resume titles lead: jobs ≥ 50 / mean / cosine | Target title leads |
+|---|---|---|
+| backend → sdet_qa (US) | 22 / 57.0 / 0.883 | **35 / 61.6 / 0.901** |
+| data → data_science_ml (US) | 97 / 70.0 / 0.882 | **139 / 72.8 / 0.899** |
+| frontend → fullstack (US) | 34 / 67.8 / 0.897 | **37 / 72.8 / 0.911** |
+| sdet → sdet_qa (IN, its own role) | 51 / 79.0 / 0.926 | 52 / 79.3 / 0.927 |
+
+**Acceptance (spec §10)** still passes with SmartRecruiters in the pool:
+
+- 50 results, the lowest at 62;
+- all of the top 20 are sdet_qa;
+- 35 ATS and 15 company apply URLs.
+
+**The page, against the real server** (desktop, Pixel 7, and an `en-IN`
+browser):
+
+- The profile builds in about 80 ms and a match takes 20–75 ms.
+- A backend resume lists 395 jobs in the US. Choosing only "SDET / QA" lists
+  32, all QA or test-automation titles.
+- An Indian-English browser with an untouched profile starts on India: 336
+  jobs, or 50 with SDET / QA chosen.
+- Live job details render inside the card.
+- No console errors.
+
+**Tests and builds:**
+
+- `npm test`: 1,676 tests, 1,667 pass, and the 3 known failures from before
+  Phase 4.
+- Lint is clean.
+- Both builds succeed.
+- `web/tests/matched-for-you.spec.js` plus `dashboard.spec.js`: 46 pass on
+  chromium-desktop and chromium-phone.
+- The extension suite: 14 pass.
+- WebKit was not run here.
+
+**Controller changes after review:**
+
+- SmartRecruiters' early stop, and the source in `FEED_SOURCES` (a test now
+  checks every collector source can serve a job detail).
+- "Supply Quality", SLT and system-level test titles kept out of SDET / QA
+  and out of the generic fallback.
+- Profile countries matched by their English names. An untouched profile's
+  default "United States" yields to the browser's region.
+- The resume sent to update-match-profile is cut to the server's limits.
+- The scripts build profiles with target titles, as the route does.
+- The privacy page names Matched for you (section 02) and Supabase's
+  fingerprint (section 05), as drafted at Phase 3.
+
+**Owner decisions and checks still open:**
+
+1. **The privacy page wording** (`web/src/pages/privacy/privacy.html`,
+   updated in this phase). Read it before the feed ships.
+2. **The storage cap** (Phase 3, item 2), unchanged.
+3. **Calibration** (Phase 3, item 3), unchanged. Many cosines are
+   0.90–0.95, so scores run high.
+4. **SmartRecruiters boards over 5,000 postings** are read to 5,000 (newest
+   first). The rest are never inserted, and any stored older ones are
+   deactivated.
+5. **Not done here:**
+   - "Why this match?" was not run against a real model; it has stub and
+     unit tests.
+   - WebKit was not run.
+   - A 429 shows the server's message, without the Retry-After time.

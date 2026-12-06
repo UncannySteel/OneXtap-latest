@@ -108,8 +108,10 @@ browser. Say so plainly when you have not.
 - Job feed (`docs/plans/active/job-feed.md`): `collector/` runs from GitHub
   Actions, not Vercel; its dictionaries are `matching/config/*.json`, not
   `src/matching/`. `/api/feed/*` keeps the match profile stateless (returned
-  to the client, never stored); embeddings come from the `embed` Edge
-  Function (`supabase/functions/`), which resume-derived text passes through.
+  to the client, kept in the web's `onextap_match_profile`, never stored);
+  embeddings come from the `embed` Edge Function (`supabase/functions/`),
+  which resume-derived text passes through. The dashboard shows it as Job
+  Matches → Matched for you.
 - `supabase/schema.sql` is for bootstrapping a fresh project only (it drops
   and recreates `on_auth_user_created`); an existing one gets the numbered
   files in `supabase/migrations/`, by hand in the SQL Editor. That folder's
