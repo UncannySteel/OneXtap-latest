@@ -213,6 +213,9 @@ const FIXTURES = new URL('../fixtures/ats/', import.meta.url);
 function postingsOf(data) {
   if (Array.isArray(data)) return data;
   if (data && Array.isArray(data.jobs)) return data.jobs;
+  // SmartRecruiters: a list page (no descriptions; normalize skips them) or one detail.
+  if (data && Array.isArray(data.content)) return data.content;
+  if (data && data.jobAd && typeof data.id === 'string') return [{ ...data, _detail: data }];
   return [];
 }
 

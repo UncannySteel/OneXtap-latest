@@ -36,7 +36,7 @@ export function createMatchRuntime() {
     embed: (texts) => client.embed(texts),
     scoring,
     levels,
-    families: Object.keys(config.role_families?.families ?? {}),
+    families: extractor.families, // with target titles, as the route passes them
   });
 
   /** Resume -> validated profile (the shape match_jobs takes), embedding included. */
