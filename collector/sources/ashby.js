@@ -159,6 +159,30 @@ function normalize(posting) {
   }
 }
 
+const POSTING_ID_RE = /^[A-Za-z0-9-]{1,100}$/;
+
+/**
+ * One posting, live. Ashby has no single-posting endpoint, so this reads the
+ * board and finds the id. A board that answered without it, or with it
+ * unlisted, is `not_found` (404). Never throws.
+ * @returns {Promise<{ ok: true, posting: object } | { ok: false, reason: string, status: number }>}
+ */
+export async function fetchPosting(http, slug, externalId) {
+  if (typeof slug !== 'string' || !SLUG_RE.test(slug) || typeof externalId !== 'string' || !POSTING_ID_RE.test(externalId)) {
+    return { ok: false, reason: 'invalid_id', status: 0 };
+  }
+  const board = await fetchBoard(http, slug);
+  if (!board.ok) return { ok: false, reason: board.reason, status: board.status };
+  const posting = board.postings.find((p) => p && typeof p === 'object' && String(p.id) === externalId);
+  if (!posting || posting.isListed === false) return { ok: false, reason: 'not_found', status: 404 };
+  return { ok: true, posting };
+}
+
+/** The description as HTML: `descriptionHtml`. Not sanitized. */
+export function postingHtml(posting) {
+  return typeof posting?.descriptionHtml === 'string' ? posting.descriptionHtml : '';
+}
+
 export const ashby = {
   ats: 'ashby',
   hosts: [HOST],

@@ -18,6 +18,7 @@ import cronRouter from './routes/cron.js';
 import jobsRouter from './routes/jobs.js';
 import jobRankRouter from './routes/jobRank.js';
 import jobExplainRouter from './routes/jobExplain.js';
+import feedRouter from './routes/feed.js';
 import feedbackRouter from './routes/feedback.js';
 import healthRouter from './routes/health.js';
 
@@ -76,6 +77,14 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), handleWebhoo
 // one is not cut off first, and tight enough to still be a ceiling.
 app.use('/api/parse-resume', express.json({ limit: '3mb' }));
 
+// The job feed's profile route takes a parsed resume (its cvText alone is up to
+// 60,000 characters) and edits, which does not fit the 100kb default. Same
+// mechanics as above: path-scoped, mounted ahead of the global parser. 300kb
+// is a ceiling, not a target; server/lib/feedProfile.js rejects anything over
+// its own per-field limits. The other two feed routes carry a ~4kb profile or
+// nothing, and keep the default.
+app.use('/api/feed/update-match-profile', express.json({ limit: '300kb' }));
+
 // JSON parser for all other routes
 app.use(express.json());
 
@@ -92,9 +101,9 @@ app.use(resumeRouter);
 app.use(cronRouter);
 
 // ==================================================================
-// JOB SEARCH — pool browse, ranking, explanation
+// JOB SEARCH — pool browse, ranking, explanation, and the job feed
 // ==================================================================
-// All four routes are registered here: after app.use(express.json()) (they
+// All of these routes are registered here: after app.use(express.json()) (they
 // read JSON bodies and query strings) and before app.use(errorLogger) (so a
 // throw that escapes a handler still becomes a logged JSON error rather than
 // Express's default HTML stack page). The Dodo webhook's express.raw()
@@ -108,6 +117,11 @@ app.use(cronRouter);
 app.use(jobsRouter);
 app.use(jobRankRouter);
 app.use(jobExplainRouter);
+
+// The job feed (Phase 3): /api/feed/update-match-profile, /api/feed/match-jobs
+// and /api/feed/job-detail/:id. Same placement rules as the routes above; the
+// profile route's 300kb body parser is the path-scoped one near the top.
+app.use(feedRouter);
 
 app.use(feedbackRouter);
 app.use(healthRouter);

@@ -157,6 +157,56 @@ function normalize(posting) {
   }
 }
 
+const POSTING_ID_RE = /^[A-Za-z0-9-]{1,100}$/;
+const postingUrl = (host, slug, id) => `https://${host}/v0/postings/${encodeURIComponent(slug)}/${id}`;
+
+function postingOutcome(res) {
+  if (!res?.ok) return { ok: false, reason: res?.reason ?? 'network', status: res?.status ?? 0 };
+  const data = res.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.id === undefined) {
+    return { ok: false, reason: 'parse', status: res.status ?? 0 };
+  }
+  return { ok: true, posting: data };
+}
+
+/**
+ * One posting, live: GET /v0/postings/{slug}/{id}; a not_found is retried on
+ * the EU host, as fetchBoard does. Never throws.
+ * @returns {Promise<{ ok: true, posting: object } | { ok: false, reason: string, status: number }>}
+ */
+export async function fetchPosting(http, slug, externalId) {
+  if (typeof slug !== 'string' || !SLUG_RE.test(slug) || typeof externalId !== 'string' || !POSTING_ID_RE.test(externalId)) {
+    return { ok: false, reason: 'invalid_id', status: 0 };
+  }
+  try {
+    const us = await http.getJson(postingUrl(HOSTS[0], slug, externalId));
+    if (us?.ok === false && us.reason === 'not_found') {
+      return postingOutcome(await http.getJson(postingUrl(HOSTS[1], slug, externalId)));
+    }
+    return postingOutcome(us);
+  } catch {
+    return { ok: false, reason: 'network', status: 0 };
+  }
+}
+
+/**
+ * The description as HTML: the opening and body, then each list as
+ * `<h3>{text}</h3><ul>{content}</ul>`, then `additional`. Not sanitized.
+ */
+export function postingHtml(posting) {
+  if (!posting || typeof posting !== 'object') return '';
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const parts = [str(posting.description)];
+  if (Array.isArray(posting.lists)) {
+    for (const list of posting.lists) {
+      if (!list || typeof list !== 'object') continue;
+      parts.push(`<h3>${str(list.text)}</h3><ul>${str(list.content)}</ul>`);
+    }
+  }
+  parts.push(str(posting.additional));
+  return parts.filter(Boolean).join('\n');
+}
+
 export const lever = {
   ats: 'lever',
   hosts: HOSTS,

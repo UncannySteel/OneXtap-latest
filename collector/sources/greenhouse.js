@@ -119,6 +119,54 @@ function normalize(posting) {
   }
 }
 
+const POSTING_ID_RE = /^\d{1,20}$/;
+const ENTITY_ONCE_RE = /&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|lt|gt|amp|quot|apos|nbsp);/g;
+const ENTITY_ONCE = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'", nbsp: '\xa0' };
+
+// ONE decode pass over the whole string. `content` is the page's HTML with its
+// markup entity-escaped, so a single pass restores the markup; a second pass
+// would turn an author's literal `&amp;lt;` text into a real `<`.
+function decodeOnce(text) {
+  return text.replace(ENTITY_ONCE_RE, (match, body) => {
+    if (body[0] === '#') {
+      const hex = body[1] === 'x' || body[1] === 'X';
+      const code = parseInt(body.slice(hex ? 2 : 1), hex ? 16 : 10);
+      const valid = code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+      return valid ? String.fromCodePoint(code) : match;
+    }
+    return ENTITY_ONCE[body];
+  });
+}
+
+/**
+ * One posting, live: GET /v1/boards/{slug}/jobs/{id} (404 when it is gone).
+ * Never throws.
+ * @returns {Promise<{ ok: true, posting: object } | { ok: false, reason: string, status: number }>}
+ */
+export async function fetchPosting(http, slug, externalId) {
+  const id = typeof externalId === 'number' ? String(externalId) : externalId;
+  if (typeof slug !== 'string' || !SLUG_RE.test(slug) || typeof id !== 'string' || !POSTING_ID_RE.test(id)) {
+    return { ok: false, reason: 'invalid_id', status: 0 };
+  }
+  let res;
+  try {
+    res = await http.getJson(`https://${HOST}/v1/boards/${encodeURIComponent(slug)}/jobs/${id}`);
+  } catch {
+    return { ok: false, reason: 'network', status: 0 };
+  }
+  if (!res?.ok) return { ok: false, reason: res?.reason ?? 'network', status: res?.status ?? 0 };
+  const data = res.data;
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.id === undefined) {
+    return { ok: false, reason: 'parse', status: res.status ?? 0 };
+  }
+  return { ok: true, posting: data };
+}
+
+/** The description as HTML: `content`, entity-decoded once. '' when there is none. */
+export function postingHtml(posting) {
+  return typeof posting?.content === 'string' ? decodeOnce(posting.content) : '';
+}
+
 export const greenhouse = {
   ats: 'greenhouse',
   hosts: [HOST],
