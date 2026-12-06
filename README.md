@@ -243,9 +243,8 @@ npm run add-companies -- <careers-url-or-slug>  # Add a board to the feed (--dry
 
 ### Job feed collector
 
-`collector/` reads public Greenhouse, Lever and Ashby boards
-(SmartRecruiters comes in a later phase) into the `companies` and `jobs`
-tables, once a day from `.github/workflows/collect-jobs.yml` (21:30 UTC, or
+`collector/` reads public Greenhouse, Lever, Ashby and SmartRecruiters
+boards into the `companies` and `jobs` tables, once a day from `.github/workflows/collect-jobs.yml` (21:30 UTC, or
 run it by hand from the Actions tab). Each job gets skills, role families and
 a seniority level from the dictionaries in `matching/config/`, which you can
 edit without touching code (bump the file's `version` when you do). Every
@@ -265,11 +264,17 @@ behind them are in `docs/plans/active/job-feed.md`. To switch it on:
    embedding function: `supabase functions deploy embed --no-verify-jwt
    --project-ref <ref>` (`supabase/functions/README.md`). It needs no secret of
    its own. Optional repository variables: `EMBED_BATCH` (16),
-   `EMBED_CONCURRENCY` (4), `EMBED_MAX_PER_RUN` (20000), `COLLECTOR_EMBED=off`.
+   `EMBED_CONCURRENCY` (4), `EMBED_MAX_PER_RUN` (20000), `COLLECTOR_EMBED=off`,
+   and `COLLECTOR_SR_MAX_DETAILS` (400: SmartRecruiters lists no descriptions,
+   so each new or changed posting costs one more call; unchanged ones are
+   carried from the last run and refetched about once a week).
 
 The feed's API is `server/routes/feed.js`: `POST /api/feed/update-match-profile`
-(resume → match profile, returned and never stored), `POST /api/feed/match-jobs`
-and `GET /api/feed/job-detail/:id`. Scoring weights live in
+(resume, plus up to 3 roles the user chose → match profile, returned and never
+stored), `POST /api/feed/match-jobs`, `GET /api/feed/job-detail/:id` and
+`GET /api/feed/vocabulary` (skill and role labels for the page). The dashboard
+shows it as Job Matches → **Matched for you**; its "Why this match?" is
+`POST /api/jobs/explain` with a `feedJobId`. Scoring weights live in
 `matching/config/scoring.json`; `npm run calibrate-matching` suggests better
 ones from labelled pairs, and `npm run feed-acceptance` runs the spec's
 end-to-end check against the database in `server/.env`.
@@ -364,7 +369,7 @@ takes the cron secret).
 | GET | `/api/jobs/locations` | Location facets for the pool |
 | GET | `/api/jobs/meta` | What is in the pool, and which sources are failing |
 | POST | `/api/jobs/rank` | Rank the pool against a resume |
-| POST | `/api/jobs/explain` | One job against a resume, in depth: 1 credit, spent first, refunded on a failure |
+| POST | `/api/jobs/explain` | One job against a resume, in depth: 1 credit, spent first, refunded on a failure. A feed job (`job.feedJobId`) has its live description read first; a job gone from its board is a 410 and costs nothing |
 | GET, POST | `/api/jobs/ingest` | Daily ingest run (Vercel cron; `CRON_SECRET`) |
 | POST | `/api/create-checkout-session` | Create a Dodo Payments checkout |
 | POST | `/api/cancel-subscription` | Cancel Premium: at the end of the period if active, at once otherwise |

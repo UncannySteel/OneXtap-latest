@@ -195,7 +195,8 @@ the Vercel project needs no change.
 │   │                          #   GitHub Actions, daily; writes companies/jobs
 │   ├── run.js runner.js       #   entry (env, wiring) · one run, all injected
 │   ├── sources/               #   one per ATS: fetchBoard + normalize; fetchPosting +
-│   │                          #   postingHtml for /api/feed/job-detail
+│   │                          #   postingHtml for /api/feed/job-detail. smartrecruiters.js
+│   │                          #   (wantsKnownJobs) carries unchanged postings
 │   ├── http.js                #   polite client: UA, 2/host, retries, 404 memo
 │   ├── sync.js                #   per-company diff; never deactivates on a failed fetch;
 │   │                          #   embeds new/changed postings (stale embedding_key)
@@ -298,9 +299,13 @@ collector/run.js ──► server/lib/embedClient.js        (imports nothing fro
 collector/**  ──► matching/index.js, matching/config/*.json (read with node:fs, never imported)
                   nothing else outside collector/
 server/routes/feed.js ──► matching/{index,scoring}.js, collector/http.js,
-                          collector/sources/{greenhouse,lever,ashby}.js (fetchPosting,
-                          postingHtml), server/lib/{embedClient,feedProfile,jobDetail}.js
-                  the only importer of collector/ from outside it; never
+                          server/lib/{embedClient,feedProfile,jobDetail,feedJobDetail,feedSources}.js
+server/lib/feedSources.js ──► collector/sources/{greenhouse,lever,ashby,smartrecruiters}.js
+                          (fetchPosting, postingHtml)
+server/routes/jobExplain.js ──► server/lib/feedJobDetail.js, collector/html.js (a feed
+                          job's live description, read before the spend)
+                  feed.js, jobExplain.js and server/lib/feed{Sources,JobDetail}.js are
+                  the only importers of collector/ from outside it; never
                   collector/{sync,runner,db,run}.js
 matching/index.js ──► matching/{skills,roles,seniority,embedText}.js ──► nothing
 matching/scoring.js ──► nothing
@@ -482,7 +487,8 @@ public/content.js         — standalone. Imports nothing at all.
 | Skills, role families, seniority words for the feed | `matching/config/{skills,role_families,seniority}.json` (bump `version`; levels are fixed by `jobs_seniority_check`) |
 | Match weights, SIM_LOW / SIM_HIGH, unscored skills | `matching/config/scoring.json` (suggestions: `npm run calibrate-matching`); the SQL is `match_jobs` in migration `011`, mirrored by `matching/scoring.js` |
 | What text a job or resume is embedded from | `matching/config/embedding.json` (a version bump re-embeds every job) and `matching/embedText.js` |
-| The feed's API | `server/routes/feed.js` (+ `server/lib/{feedProfile,jobDetail,sanitizeJobHtml}.js`) |
+| The feed's API | `server/routes/feed.js` (+ `server/lib/{feedProfile,jobDetail,feedJobDetail,feedSources,sanitizeJobHtml}.js`) |
+| The roles a user can choose, and the title each leads the match with | `matching/config/role_families.json` (`label`, `target_title`) |
 | Ranking behaviour — batch size, the gate, reformulation | `server/jobs/graph.js` |
 | Prompt wording | `server/jobs/prompts/*.md` — **and bump its version in `index.js`** |
 | What gets traced | `server/observability/opik.js` |

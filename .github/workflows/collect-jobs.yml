@@ -6,7 +6,8 @@
 # Required repository secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY.
 # Optional repository variables: MAX_ACTIVE_JOBS (default 150000),
 # COLLECTOR_BUDGET_MINUTES (default 40), EMBED_BATCH (16), EMBED_CONCURRENCY
-# (4), EMBED_MAX_PER_RUN (20000), COLLECTOR_EMBED (`off` skips embeddings).
+# (4), EMBED_MAX_PER_RUN (20000), COLLECTOR_EMBED (`off` skips embeddings),
+# COLLECTOR_SR_MAX_DETAILS (400 SmartRecruiters detail calls per board per run).
 # Unset means the default. Embeddings go through the `embed` Edge Function
 # (supabase/functions/embed) at ${SUPABASE_URL}/functions/v1/embed; the same
 # service-role secret authenticates the call.
@@ -53,4 +54,5 @@ jobs:
           EMBED_CONCURRENCY: ${{ vars.EMBED_CONCURRENCY }}
           EMBED_MAX_PER_RUN: ${{ vars.EMBED_MAX_PER_RUN }}
           COLLECTOR_EMBED: ${{ vars.COLLECTOR_EMBED }}
+          COLLECTOR_SR_MAX_DETAILS: ${{ vars.COLLECTOR_SR_MAX_DETAILS }}
           LOG_LEVEL: info
