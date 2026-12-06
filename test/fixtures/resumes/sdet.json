@@ -1,0 +1,79 @@
+{
+  "skills": [
+    "Selenium",
+    "Playwright",
+    "Java",
+    "Python",
+    "REST Assured",
+    "Postman",
+    "Jenkins",
+    "API testing",
+    "TestNG",
+    "pytest",
+    "Cucumber",
+    "Git",
+    "Docker",
+    "SQL",
+    "JIRA",
+    "Test automation",
+    "CI/CD",
+    "Appium",
+    "JMeter",
+    "Agile"
+  ],
+  "titles": [
+    "Senior SDET",
+    "Software Development Engineer in Test",
+    "QA Engineer"
+  ],
+  "yearsExperience": 5,
+  "summary": "Software Development Engineer in Test with five years of experience building UI and API test automation for fintech and e-commerce products. Strong with Selenium, Playwright, Java, Python and REST Assured, and with running suites in Jenkins pipelines so teams get a release signal on every merge.",
+  "experience": [
+    {
+      "title": "Senior SDET",
+      "company": "Acme Payments",
+      "start": "2023-02",
+      "end": "Present",
+      "bullets": [
+        "Own the test automation strategy for the merchant checkout and settlement services, covering 14 REST APIs and the React web app.",
+        "Built a Playwright and Java automation framework with TestNG and parallel execution that cut regression time from 6 hours to 55 minutes.",
+        "Designed REST Assured contract tests for payment APIs and wired them into Jenkins pipelines that gate every pull request.",
+        "Reduced flaky UI tests from 12 percent to under 2 percent by introducing explicit waits, test data isolation and retry diagnostics.",
+        "Mentored three junior QA engineers on API testing, test design and code review of automation code."
+      ]
+    },
+    {
+      "title": "Software Development Engineer in Test",
+      "company": "Globex Commerce",
+      "start": "2021-01",
+      "end": "2023-01",
+      "bullets": [
+        "Created a Selenium and Java page-object framework for the storefront and order management web applications.",
+        "Automated 400 API test cases in Postman and Newman, run nightly from Jenkins with Slack reporting.",
+        "Wrote Python scripts with pytest to validate data pipelines and SQL reports against the PostgreSQL warehouse.",
+        "Performed load tests with JMeter on the cart and search services and reported bottlenecks to developers."
+      ]
+    },
+    {
+      "title": "QA Engineer",
+      "company": "Initech Software Services",
+      "start": "2019-07",
+      "end": "2020-12",
+      "bullets": [
+        "Executed manual and exploratory testing for a banking web portal and wrote detailed bug reports in JIRA.",
+        "Automated the smoke suite with Selenium WebDriver and Java, increasing release confidence for fortnightly deployments.",
+        "Prepared test plans, test cases and traceability matrices for each sprint."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.Tech",
+      "field": "Computer Science",
+      "school": "Example Institute of Technology",
+      "start": "2015",
+      "end": "2019"
+    }
+  ],
+  "cvText": "ALEX EXAMPLE\nBengaluru, India | alex.example@example.com | +91 90000 00001\n\nSUMMARY\nSoftware Development Engineer in Test with five years of experience building UI and API test automation for fintech and e-commerce products. Strong with Selenium, Playwright, Java, Python and REST Assured, and with running suites in Jenkins pipelines so teams get a release signal on every merge.\n\nSKILLS\nLanguages: Java, Python, SQL. Automation: Selenium WebDriver, Playwright, Appium, TestNG, pytest, Cucumber. API: REST Assured, Postman, JMeter. Tooling: Jenkins, Docker, Git, JIRA.\n\nEXPERIENCE\nSenior SDET, Acme Payments\n2023-02 - Present\n- Own the test automation strategy for the merchant checkout and settlement services, covering 14 REST APIs and the React web app.\n- Built a Playwright and Java automation framework with TestNG and parallel execution that cut regression time from 6 hours to 55 minutes.\n- Designed REST Assured contract tests for payment APIs and wired them into Jenkins pipelines that gate every pull request.\n- Reduced flaky UI tests from 12 percent to under 2 percent by introducing explicit waits, test data isolation and retry diagnostics.\n- Mentored three junior QA engineers on API testing, test design and code review of automation code.\nEnvironment: Selenium, Playwright, Java, Python, REST Assured, Postman, Jenkins, API testing, TestNG, pytest, Cucumber, Git, Docker, SQL.\n\nSoftware Development Engineer in Test, Globex Commerce\n2021-01 - 2023-01\n- Created a Selenium and Java page-object framework for the storefront and order management web applications.\n- Automated 400 API test cases in Postman and Newman, run nightly from Jenkins with Slack reporting.\n- Wrote Python scripts with pytest to validate data pipelines and SQL reports against the PostgreSQL warehouse.\n- Performed load tests with JMeter on the cart and search services and reported bottlenecks to developers.\nEnvironment: Selenium, Playwright, Java, Python, REST Assured, Postman, Jenkins, API testing, TestNG, pytest, Cucumber, Git, Docker, SQL.\n\nQA Engineer, Initech Software Services\n2019-07 - 2020-12\n- Executed manual and exploratory testing for a banking web portal and wrote detailed bug reports in JIRA.\n- Automated the smoke suite with Selenium WebDriver and Java, increasing release confidence for fortnightly deployments.\n- Prepared test plans, test cases and traceability matrices for each sprint.\nEnvironment: Selenium, Playwright, Java, Python, REST Assured, Postman, Jenkins, API testing, TestNG, pytest, Cucumber, Git, Docker, SQL.\n\nEDUCATION\nB.Tech in Computer Science, Example Institute of Technology, 2015 - 2019\n\nCERTIFICATIONS\n- ISTQB Certified Tester Foundation Level\n\nPROJECTS\n- Open-source Playwright starter kit with reporting (personal project).\n\nADDITIONAL DETAILS\nNotice period: 30 days. Location preference: Bengaluru or remote within India. Open to hybrid roles.\nComfortable working across time zones with distributed teams; regular code reviews, design discussions and retrospectives; documentation habits including runbooks and architecture decision records.\nLanguages: English (fluent), Hindi (fluent). Interests: open-source contributions, technical writing, community meetups and mentoring early-career engineers and new joiners through internal programmes.\nThis resume is fictional and exists only as a test fixture."
+}

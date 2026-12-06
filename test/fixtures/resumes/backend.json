@@ -1,0 +1,78 @@
+{
+  "skills": [
+    "Java",
+    "Spring Boot",
+    "Kafka",
+    "PostgreSQL",
+    "AWS",
+    "Microservices",
+    "REST APIs",
+    "Docker",
+    "Kubernetes",
+    "Redis",
+    "SQL",
+    "Hibernate",
+    "JUnit",
+    "Terraform",
+    "Git",
+    "CI/CD",
+    "System design",
+    "Maven",
+    "Grafana",
+    "Agile"
+  ],
+  "titles": [
+    "Senior Software Engineer",
+    "Software Engineer",
+    "Associate Software Engineer"
+  ],
+  "yearsExperience": 6,
+  "summary": "Backend engineer with six years of experience designing and running Java and Spring Boot microservices on AWS. Comfortable with event-driven systems on Kafka, PostgreSQL schema design and tuning, and production ownership including on-call, observability and capacity planning.",
+  "experience": [
+    {
+      "title": "Senior Software Engineer",
+      "company": "Acme Payments",
+      "start": "2022-06",
+      "end": "Present",
+      "bullets": [
+        "Lead design of a ledger service in Java and Spring Boot processing 3 million events a day over Kafka with exactly-once semantics.",
+        "Modelled PostgreSQL schemas and partitioning for transaction history, bringing p99 query latency from 900 ms to 120 ms.",
+        "Introduced an outbox pattern for reliable event publishing and reduced duplicate settlements to zero.",
+        "Own on-call rotation, Grafana dashboards and runbooks for six services on AWS EKS provisioned with Terraform.",
+        "Interview candidates and mentor two engineers through design reviews."
+      ]
+    },
+    {
+      "title": "Software Engineer",
+      "company": "Globex Logistics",
+      "start": "2020-01",
+      "end": "2022-05",
+      "bullets": [
+        "Built REST APIs for shipment tracking in Spring Boot with Redis caching, serving 2,000 requests per second at peak.",
+        "Migrated a monolith module to microservices using Kafka topics and Docker on AWS ECS.",
+        "Raised unit and integration test coverage from 48 to 82 percent with JUnit and Testcontainers.",
+        "Tuned slow SQL queries and added indexes, cutting nightly batch time by 40 percent."
+      ]
+    },
+    {
+      "title": "Associate Software Engineer",
+      "company": "Initech Software Services",
+      "start": "2018-07",
+      "end": "2019-12",
+      "bullets": [
+        "Developed Java services and Hibernate data access for an insurance policy administration platform.",
+        "Fixed production defects, wrote SQL reports and supported releases with Maven and Jenkins."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.E.",
+      "field": "Information Technology",
+      "school": "Example College of Engineering",
+      "start": "2014",
+      "end": "2018"
+    }
+  ],
+  "cvText": "SAM SAMPLE\nPune, India | sam.sample@example.com | +91 90000 00002\n\nSUMMARY\nBackend engineer with six years of experience designing and running Java and Spring Boot microservices on AWS. Comfortable with event-driven systems on Kafka, PostgreSQL schema design and tuning, and production ownership including on-call, observability and capacity planning.\n\nSKILLS\nLanguages: Java, SQL, some Kotlin. Frameworks: Spring Boot, Spring Cloud, Hibernate, JUnit. Data: PostgreSQL, Redis, Kafka. Cloud: AWS (EC2, EKS, RDS, S3, SQS, Lambda), Terraform, Docker, Kubernetes, Grafana.\n\nEXPERIENCE\nSenior Software Engineer, Acme Payments\n2022-06 - Present\n- Lead design of a ledger service in Java and Spring Boot processing 3 million events a day over Kafka with exactly-once semantics.\n- Modelled PostgreSQL schemas and partitioning for transaction history, bringing p99 query latency from 900 ms to 120 ms.\n- Introduced an outbox pattern for reliable event publishing and reduced duplicate settlements to zero.\n- Own on-call rotation, Grafana dashboards and runbooks for six services on AWS EKS provisioned with Terraform.\n- Interview candidates and mentor two engineers through design reviews.\nEnvironment: Java, Spring Boot, Kafka, PostgreSQL, AWS, Microservices, REST APIs, Docker, Kubernetes, Redis, SQL, Hibernate, JUnit, Terraform.\n\nSoftware Engineer, Globex Logistics\n2020-01 - 2022-05\n- Built REST APIs for shipment tracking in Spring Boot with Redis caching, serving 2,000 requests per second at peak.\n- Migrated a monolith module to microservices using Kafka topics and Docker on AWS ECS.\n- Raised unit and integration test coverage from 48 to 82 percent with JUnit and Testcontainers.\n- Tuned slow SQL queries and added indexes, cutting nightly batch time by 40 percent.\nEnvironment: Java, Spring Boot, Kafka, PostgreSQL, AWS, Microservices, REST APIs, Docker, Kubernetes, Redis, SQL, Hibernate, JUnit, Terraform.\n\nAssociate Software Engineer, Initech Software Services\n2018-07 - 2019-12\n- Developed Java services and Hibernate data access for an insurance policy administration platform.\n- Fixed production defects, wrote SQL reports and supported releases with Maven and Jenkins.\nEnvironment: Java, Spring Boot, Kafka, PostgreSQL, AWS, Microservices, REST APIs, Docker, Kubernetes, Redis, SQL, Hibernate, JUnit, Terraform.\n\nEDUCATION\nB.E. in Information Technology, Example College of Engineering, 2014 - 2018\n\nCERTIFICATIONS\n- AWS Certified Solutions Architect - Associate\n\nADDITIONAL DETAILS\nNotice period: 30 days. Location preference: Pune or remote within India. Open to hybrid roles.\nComfortable working across time zones with distributed teams; regular code reviews, design discussions and retrospectives; documentation habits including runbooks and architecture decision records.\nLanguages: English (fluent), Hindi (fluent). Interests: open-source contributions, technical writing, community meetups and mentoring early-career engineers and new joiners through internal programmes.\nThis resume is fictional and exists only as a test fixture."
+}

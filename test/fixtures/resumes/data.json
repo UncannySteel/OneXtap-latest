@@ -1,0 +1,77 @@
+{
+  "skills": [
+    "Python",
+    "SQL",
+    "Spark",
+    "PySpark",
+    "Airflow",
+    "dbt",
+    "Snowflake",
+    "ETL",
+    "Data modeling",
+    "AWS",
+    "S3",
+    "Data quality",
+    "Git",
+    "Docker",
+    "Kafka",
+    "Pandas",
+    "CI/CD",
+    "Tableau",
+    "Data warehouse",
+    "Agile"
+  ],
+  "titles": [
+    "Data Engineer",
+    "Junior Data Engineer",
+    "Data Analyst"
+  ],
+  "yearsExperience": 4,
+  "summary": "Data engineer with four years of experience building batch and incremental pipelines in Python, SQL and Spark, orchestrated with Airflow and modelled with dbt on Snowflake. Focused on data quality, cost control and giving analysts trustworthy, documented datasets.",
+  "experience": [
+    {
+      "title": "Data Engineer",
+      "company": "Acme Payments",
+      "start": "2022-09",
+      "end": "Present",
+      "bullets": [
+        "Built Airflow DAGs and PySpark jobs on EMR that load 250 GB a day of payment events into Snowflake.",
+        "Created a dbt project with 180 models, tests and documentation that became the source of truth for finance reporting.",
+        "Added data quality checks with Great Expectations and dbt tests, catching schema drift before it reached dashboards.",
+        "Cut Snowflake compute cost by 30 percent through clustering, incremental models and warehouse right-sizing.",
+        "Partner with analysts and product managers to define metrics and backfill historical data."
+      ]
+    },
+    {
+      "title": "Junior Data Engineer",
+      "company": "Globex Analytics",
+      "start": "2021-02",
+      "end": "2022-08",
+      "bullets": [
+        "Wrote Python ETL scripts and SQL transformations to feed a Redshift warehouse and Tableau dashboards.",
+        "Migrated cron-based jobs to Airflow, adding retries, alerting and idempotent loads.",
+        "Optimised Spark joins and partitioning, reducing a nightly job from 3 hours to 50 minutes."
+      ]
+    },
+    {
+      "title": "Data Analyst",
+      "company": "Initech Software Services",
+      "start": "2020-07",
+      "end": "2021-01",
+      "bullets": [
+        "Produced SQL reports and Pandas analyses for sales operations and automated weekly refreshes.",
+        "Documented source tables and built the first set of reusable dimension tables."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.Tech",
+      "field": "Electronics and Computer Engineering",
+      "school": "Example University",
+      "start": "2016",
+      "end": "2020"
+    }
+  ],
+  "cvText": "JORDAN PLACEHOLDER\nHyderabad, India | jordan.placeholder@example.com | +91 90000 00003\n\nSUMMARY\nData engineer with four years of experience building batch and incremental pipelines in Python, SQL and Spark, orchestrated with Airflow and modelled with dbt on Snowflake. Focused on data quality, cost control and giving analysts trustworthy, documented datasets.\n\nSKILLS\nLanguages: Python, SQL. Processing: Spark (PySpark), Pandas, Kafka basics. Orchestration and modelling: Airflow, dbt. Warehouse: Snowflake, Redshift. Cloud: AWS (S3, Glue, EMR). Other: Docker, Git, Great Expectations, Tableau.\n\nEXPERIENCE\nData Engineer, Acme Payments\n2022-09 - Present\n- Built Airflow DAGs and PySpark jobs on EMR that load 250 GB a day of payment events into Snowflake.\n- Created a dbt project with 180 models, tests and documentation that became the source of truth for finance reporting.\n- Added data quality checks with Great Expectations and dbt tests, catching schema drift before it reached dashboards.\n- Cut Snowflake compute cost by 30 percent through clustering, incremental models and warehouse right-sizing.\n- Partner with analysts and product managers to define metrics and backfill historical data.\nEnvironment: Python, SQL, Spark, PySpark, Airflow, dbt, Snowflake, ETL, Data modeling, AWS, S3, Data quality, Git, Docker.\n\nJunior Data Engineer, Globex Analytics\n2021-02 - 2022-08\n- Wrote Python ETL scripts and SQL transformations to feed a Redshift warehouse and Tableau dashboards.\n- Migrated cron-based jobs to Airflow, adding retries, alerting and idempotent loads.\n- Optimised Spark joins and partitioning, reducing a nightly job from 3 hours to 50 minutes.\nEnvironment: Python, SQL, Spark, PySpark, Airflow, dbt, Snowflake, ETL, Data modeling, AWS, S3, Data quality, Git, Docker.\n\nData Analyst, Initech Software Services\n2020-07 - 2021-01\n- Produced SQL reports and Pandas analyses for sales operations and automated weekly refreshes.\n- Documented source tables and built the first set of reusable dimension tables.\nEnvironment: Python, SQL, Spark, PySpark, Airflow, dbt, Snowflake, ETL, Data modeling, AWS, S3, Data quality, Git, Docker.\n\nEDUCATION\nB.Tech in Electronics and Computer Engineering, Example University, 2016 - 2020\n\nCERTIFICATIONS\n- SnowPro Core Certification\n\nADDITIONAL DETAILS\nNotice period: 30 days. Location preference: Hyderabad or remote within India. Open to hybrid roles.\nComfortable working across time zones with distributed teams; regular code reviews, design discussions and retrospectives; documentation habits including runbooks and architecture decision records.\nLanguages: English (fluent), Hindi (fluent). Interests: open-source contributions, technical writing, community meetups and mentoring early-career engineers and new joiners through internal programmes.\nThis resume is fictional and exists only as a test fixture."
+}

@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "vite --config vite.dashboard.config.js",
     "dev:extension": "vite",
+    "calibrate-matching": "node scripts/calibrate-matching.mjs",
+    "feed-acceptance": "node scripts/feed-acceptance.mjs",
     "build": "vite build",
     "build:dashboard": "vite build --config vite.dashboard.config.js",
     "build:release": "node scripts/build-release.mjs",

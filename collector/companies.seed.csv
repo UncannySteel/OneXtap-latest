@@ -1,5 +1,8 @@
 # Seed boards for the job feed collector: one public careers board per row.
-# Every row was checked live on 2026-12-05 to return at least one posting.
+# Every row was checked live on 2026-12-05 to return at least one posting; the
+# 19 rows from greenhouse,kaseya to ashby,cerebras were added 2026-12-06 (QA-heavy
+# boards: each lists at least 2 SDET / QA roles under the matching extractor;
+# hardware-test and manufacturing-quality boards are left out).
 # SmartRecruiters boards over 600 postings are left out (1 + N calls per run).
 # Add more with: npm run add-companies -- <careers-url-or-slug>
 ats,slug,name
@@ -45,6 +48,25 @@ ashby,replit,Replit
 ashby,sentry,Sentry
 ashby,clickhouse,ClickHouse
 ashby,benchling,Benchling
+greenhouse,kaseya,Kaseya
+greenhouse,purestorage,Pure Storage
+greenhouse,scopely,Scopely
+greenhouse,zscaler,Zscaler
+greenhouse,graphcore,Graphcore
+greenhouse,fivetran,Fivetran
+greenhouse,bitwarden,Bitwarden
+greenhouse,anaplan,Anaplan
+greenhouse,paypay,PayPay
+greenhouse,canonical,Canonical
+greenhouse,roblox,Roblox
+greenhouse,motional,Motional
+greenhouse,epicgames,Epic Games
+greenhouse,riotgames,Riot Games
+greenhouse,2k,2K
+lever,veeva,Veeva Systems
+ashby,tekion,Tekion
+ashby,mapbox,Mapbox
+ashby,cerebras,Cerebras
 smartrecruiters,Canva,Canva
 smartrecruiters,Experian,Experian
 smartrecruiters,Freshworks,Freshworks

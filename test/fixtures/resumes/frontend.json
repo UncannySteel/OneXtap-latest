@@ -1,0 +1,76 @@
+{
+  "skills": [
+    "React",
+    "TypeScript",
+    "JavaScript",
+    "HTML",
+    "CSS",
+    "Redux",
+    "Next.js",
+    "Jest",
+    "Cypress",
+    "Webpack",
+    "Git",
+    "REST APIs",
+    "GraphQL",
+    "Accessibility",
+    "Storybook",
+    "CI/CD",
+    "Node.js",
+    "Figma",
+    "Agile",
+    "Performance optimization"
+  ],
+  "titles": [
+    "Senior Frontend Engineer",
+    "Frontend Engineer",
+    "Web Developer"
+  ],
+  "yearsExperience": 5,
+  "summary": "Frontend engineer with five years of experience building accessible, fast React and TypeScript applications. Experienced with design systems, state management, performance budgets and testing with Jest and Cypress.",
+  "experience": [
+    {
+      "title": "Senior Frontend Engineer",
+      "company": "Acme Payments",
+      "start": "2022-03",
+      "end": "Present",
+      "bullets": [
+        "Lead the merchant dashboard built with React, TypeScript and Next.js, used by 40,000 merchants.",
+        "Created a shared design system in Storybook with 60 accessible components adopted by five teams.",
+        "Improved Largest Contentful Paint from 4.1 s to 1.8 s through code splitting and image optimisation.",
+        "Introduced Cypress end-to-end tests and Jest unit tests that run on every pull request."
+      ]
+    },
+    {
+      "title": "Frontend Engineer",
+      "company": "Globex Commerce",
+      "start": "2020-02",
+      "end": "2022-02",
+      "bullets": [
+        "Built storefront pages in React and Redux with GraphQL data fetching.",
+        "Implemented WCAG 2.1 AA fixes across checkout and ran screen reader audits.",
+        "Replaced Webpack configs with Vite, shrinking cold build time by 60 percent."
+      ]
+    },
+    {
+      "title": "Web Developer",
+      "company": "Initech Software Services",
+      "start": "2018-08",
+      "end": "2020-01",
+      "bullets": [
+        "Developed responsive websites with HTML, CSS and JavaScript for enterprise clients.",
+        "Consumed REST APIs and wrote jQuery to React migration plans."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "B.E.",
+      "field": "Computer Science",
+      "school": "Example Institute of Technology",
+      "start": "2014",
+      "end": "2018"
+    }
+  ],
+  "cvText": "RILEY DEMO\nChennai, India | riley.demo@example.com | +91 90000 00004\n\nSUMMARY\nFrontend engineer with five years of experience building accessible, fast React and TypeScript applications. Experienced with design systems, state management, performance budgets and testing with Jest and Cypress.\n\nSKILLS\nLanguages: TypeScript, JavaScript, HTML, CSS. Frameworks: React, Next.js, Redux, Node.js. Testing: Jest, React Testing Library, Cypress. Tooling: Webpack, Vite, Storybook, Git, GraphQL, Figma.\n\nEXPERIENCE\nSenior Frontend Engineer, Acme Payments\n2022-03 - Present\n- Lead the merchant dashboard built with React, TypeScript and Next.js, used by 40,000 merchants.\n- Created a shared design system in Storybook with 60 accessible components adopted by five teams.\n- Improved Largest Contentful Paint from 4.1 s to 1.8 s through code splitting and image optimisation.\n- Introduced Cypress end-to-end tests and Jest unit tests that run on every pull request.\nEnvironment: React, TypeScript, JavaScript, HTML, CSS, Redux, Next.js, Jest, Cypress, Webpack, Git, REST APIs, GraphQL, Accessibility.\n\nFrontend Engineer, Globex Commerce\n2020-02 - 2022-02\n- Built storefront pages in React and Redux with GraphQL data fetching.\n- Implemented WCAG 2.1 AA fixes across checkout and ran screen reader audits.\n- Replaced Webpack configs with Vite, shrinking cold build time by 60 percent.\nEnvironment: React, TypeScript, JavaScript, HTML, CSS, Redux, Next.js, Jest, Cypress, Webpack, Git, REST APIs, GraphQL, Accessibility.\n\nWeb Developer, Initech Software Services\n2018-08 - 2020-01\n- Developed responsive websites with HTML, CSS and JavaScript for enterprise clients.\n- Consumed REST APIs and wrote jQuery to React migration plans.\nEnvironment: React, TypeScript, JavaScript, HTML, CSS, Redux, Next.js, Jest, Cypress, Webpack, Git, REST APIs, GraphQL, Accessibility.\n\nEDUCATION\nB.E. in Computer Science, Example Institute of Technology, 2014 - 2018\n\nADDITIONAL DETAILS\nNotice period: 30 days. Location preference: Chennai or remote within India. Open to hybrid roles.\nComfortable working across time zones with distributed teams; regular code reviews, design discussions and retrospectives; documentation habits including runbooks and architecture decision records.\nLanguages: English (fluent), Hindi (fluent). Interests: open-source contributions, technical writing, community meetups and mentoring early-career engineers and new joiners through internal programmes.\nThis resume is fictional and exists only as a test fixture."
+}
