@@ -16,6 +16,12 @@
 //     a run-wide `embedBudget` ({ remaining }); the excess waits for the next
 //     run. A failure leaves the key stale (so the next run retries) and never
 //     fails the board; one warning per board, counts only, never a text.
+//   * A posting with `carried: true` (SmartRecruiters: unchanged since the
+//     last run, so no detail call was made and there is no description) keeps
+//     its stored hash, skills, role_families and seniority; it is counted as
+//     unchanged and carried, and is never embedded. With no stored row it is
+//     skipped (`jobsSkippedCarry`): there is nothing to keep. `existingRows`
+//     is the board's stored rows when the caller already read them.
 //   * With a `cutoff` (the posted_at of the newest-N boundary), a NEW posting
 //     older than it, or undated, is not inserted: cleanup would delete it and
 //     the next run would insert it again. Existing rows are never touched.
@@ -40,6 +46,8 @@ function empty(status, reason) {
     jobsUnchanged: 0,
     jobsDeactivated: 0,
     jobsSkippedCap: 0,
+    jobsCarried: 0,
+    jobsSkippedCarry: 0,
     embedded: 0,
     embedFailed: 0,
     embedDeferred: 0,
@@ -72,6 +80,29 @@ function extraction(extract, job, company) {
 // Postings embedded and saved together (see embedStale).
 const EMBED_CHUNK = 128;
 
+// The row for a carried posting: what the list says now, plus everything the
+// last run stored (hash, extraction). Null when nothing is stored.
+function carriedRow({ job, before, company, runIso }) {
+  if (!before || typeof before.content_hash !== 'string') return null;
+  return {
+    company_id: company.id,
+    ats: company.ats,
+    external_id: job.external_id,
+    title: job.title,
+    location_raw: job.location_raw ?? null,
+    countries: job.countries ?? [],
+    remote_type: job.remote_type ?? null,
+    apply_url: job.apply_url,
+    posted_at: job.posted_at ?? null,
+    content_hash: before.content_hash,
+    is_active: true,
+    last_seen_at: runIso,
+    role_families: Array.isArray(before.role_families) ? before.role_families : [],
+    seniority: before.seniority ?? null,
+    skills: Array.isArray(before.skills) ? before.skills : [],
+  };
+}
+
 const BELOW_CUTOFF = (job, cutoffMs) => {
   const at = job.posted_at ? Date.parse(job.posted_at) : NaN;
   return Number.isNaN(at) || at < cutoffMs;
@@ -79,7 +110,7 @@ const BELOW_CUTOFF = (job, cutoffMs) => {
 
 export async function syncCompany({
   db, company, source, result, runIso, log, extract,
-  cutoff = null, embedder = null, embedText, embeddingKey, embedBudget,
+  cutoff = null, embedder = null, embedText, embeddingKey, embedBudget, existingRows,
 }) {
   if (!result.ok) {
     const failures = company.consecutive_failures + 1;
@@ -123,15 +154,25 @@ export async function syncCompany({
 
   const out = empty('ok');
   try {
-    const existing = new Map(
-      (await db.listCompanyJobs(company.id)).map((row) => [row.external_id, row]),
-    );
+    const stored = Array.isArray(existingRows) ? existingRows : await db.listCompanyJobs(company.id);
+    const existing = new Map(stored.map((row) => [row.external_id, row]));
 
     const cutoffMs = cutoff ? Date.parse(cutoff) : NaN;
     const rows = [];
     const kept = []; // { job, hash, extracted, before } of every row written
     let extractThrows = 0;
     for (const job of jobs.values()) {
+      if (job.carried === true) {
+        const row = carriedRow({ job, before: existing.get(job.external_id), company, runIso });
+        if (!row) {
+          out.jobsSkippedCarry += 1;
+        } else {
+          out.jobsUnchanged += 1;
+          out.jobsCarried += 1;
+          rows.push(row);
+        }
+        continue;
+      }
       const hash = contentHash(job);
       const before = existing.get(job.external_id);
       if (!before && !Number.isNaN(cutoffMs) && BELOW_CUTOFF(job, cutoffMs)) {

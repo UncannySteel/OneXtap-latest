@@ -89,7 +89,7 @@ export function createDb(client) {
     async listCompanyJobs(companyId) {
       return readAll('listCompanyJobs', () => client
         .from('jobs')
-        .select('external_id, content_hash, is_active, embedding_key')
+        .select('external_id, content_hash, is_active, embedding_key, title, location_raw, posted_at, apply_url, skills, role_families, seniority')
         .eq('company_id', companyId)
         .order('id', { ascending: true }));
     },

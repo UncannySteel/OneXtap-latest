@@ -13,6 +13,11 @@
 // database for the cap cutoff (the posted_at of the maxActive-th newest
 // active job) so that new postings older than it are not inserted only to be
 // cleaned up again; a failure there means no cutoff, not a failed run.
+//
+// A source with `wantsKnownJobs` (SmartRecruiters: a list with no descriptions)
+// is given the board's stored jobs as `known`, so it can skip the detail call
+// for a posting that has not changed; the same rows go on to syncCompany as
+// `existingRows`. `srMaxDetails` caps its detail calls per board.
 
 import { syncCompany } from './sync.js';
 
@@ -21,6 +26,20 @@ const WARN_MB = 400; // free tier is 500 MB
 
 // Round-robin across ATSs, keeping each ATS's own order, so concurrent
 // workers spread over hosts instead of queueing on one.
+// The board's stored jobs by external_id, in the shape a wantsKnownJobs source
+// reads. `fresh`: nothing needs embedding again, so the row can be carried.
+function knownJobs(rows, embedder, embeddingKey) {
+  const checkKey = Boolean(embedder && embeddingKey);
+  return new Map(rows.map((row) => [row.external_id, {
+    title: row.title,
+    location_raw: row.location_raw,
+    posted_at: row.posted_at,
+    apply_url: row.apply_url,
+    content_hash: row.content_hash,
+    fresh: !checkKey || row.embedding_key === embeddingKey(row.content_hash),
+  }]));
+}
+
 function interleave(companies) {
   const lanes = new Map();
   for (const c of companies) {
@@ -51,6 +70,7 @@ export async function runCollector({
   embedText,
   embeddingKey,
   embedMaxPerRun = 20_000,
+  srMaxDetails = 400,
 }) {
   const stats = {
     companies_total: 0,
@@ -67,6 +87,8 @@ export async function runCollector({
     embed_failed: 0,
     embed_deferred: 0,
     jobs_skipped_cap: 0,
+    detail_calls: 0,
+    jobs_carried: 0,
   };
 
   let runId;
@@ -95,8 +117,40 @@ export async function runCollector({
     const embedBudget = { remaining: embedMaxPerRun };
 
     const runIso = now().toISOString();
+    const today = Math.floor(now().getTime() / 86_400_000);
     const startedAt = now().getTime();
     let next = 0;
+
+
+    // One board: read (if the source wants them) the stored jobs, fetch,
+    // sync. A source with wantsKnownJobs gets { known, cutoff, today,
+    // maxDetails }; the others are called as ever, with (http, slug).
+    const processCompany = async (company) => {
+      const source = sources[company.ats];
+      if (!source.wantsKnownJobs) {
+        const result = await source.fetchBoard(http, company.slug);
+        const outcome = await syncCompany({
+          db, company, source, result, runIso, log, extract, cutoff, embedder, embedText, embeddingKey, embedBudget,
+        });
+        return { result, outcome };
+      }
+      let existingRows;
+      try {
+        existingRows = await db.listCompanyJobs(company.id);
+      } catch (err) {
+        // Our database, not the board's fault: no fetch, no failure streak.
+        log.error('could not read the stored jobs', { ats: company.ats, slug: company.slug, err });
+        return { result: null, outcome: { status: 'failed', reason: 'db' } };
+      }
+      const known = knownJobs(existingRows, embedder, embeddingKey);
+      const result = await source.fetchBoard(http, company.slug, { known, cutoff, today, maxDetails: srMaxDetails });
+      stats.detail_calls += result?.stats?.detailed ?? 0;
+      const outcome = await syncCompany({
+        db, company, source, result, runIso, log, extract, cutoff, embedder, embedText, embeddingKey, embedBudget,
+        existingRows,
+      });
+      return { result, outcome };
+    };
 
     const worker = async () => {
       for (;;) {
@@ -106,12 +160,10 @@ export async function runCollector({
         next += 1;
         let outcome;
         try {
-          const source = sources[company.ats];
-          const result = await source.fetchBoard(http, company.slug);
-          outcome = await syncCompany({
-            db, company, source, result, runIso, log, extract, cutoff, embedder, embedText, embeddingKey, embedBudget,
-          });
-          if (outcome.status === 'failed') {
+          const done = await processCompany(company);
+          const { result } = done;
+          outcome = done.outcome;
+          if (outcome.status === 'failed' && result) {
             log.warn('board failed', {
               ats: company.ats,
               slug: company.slug,
@@ -135,6 +187,7 @@ export async function runCollector({
           stats.embed_failed += outcome.embedFailed ?? 0;
           stats.embed_deferred += outcome.embedDeferred ?? 0;
           stats.jobs_skipped_cap += outcome.jobsSkippedCap ?? 0;
+          stats.jobs_carried += outcome.jobsCarried ?? 0;
         } else {
           stats.companies_failed += 1;
         }
@@ -171,6 +224,8 @@ export async function runCollector({
       `embed_failed=${stats.embed_failed}`,
       `embed_deferred=${stats.embed_deferred}`,
       `jobs_skipped_cap=${stats.jobs_skipped_cap}`,
+      `detail_calls=${stats.detail_calls}`,
+      `jobs_carried=${stats.jobs_carried}`,
     );
     if (sizeMb !== null && sizeMb > WARN_MB) {
       const warning = `WARNING: database is ${sizeMb.toFixed(1)} MB, above the ${WARN_MB} MB warning line (free tier 500 MB)`;

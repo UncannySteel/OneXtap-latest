@@ -12,6 +12,9 @@
 // embed function address), postings are embedded through the `embed` Edge
 // Function (server/lib/embedClient.js). EMBED_URL, EMBED_BATCH (16),
 // EMBED_CONCURRENCY (4) and EMBED_MAX_PER_RUN (20000) tune it.
+//
+// COLLECTOR_SR_MAX_DETAILS (400) caps the SmartRecruiters detail calls per
+// board per run (that source needs one call per new or changed posting).
 
 import '../server/load-env.js';
 import { log } from '../server/logger.js';
@@ -93,6 +96,7 @@ async function main() {
     log: clog,
     budgetMs: positiveNumber(process.env.COLLECTOR_BUDGET_MINUTES, 40) * 60_000,
     maxActive: positiveNumber(process.env.MAX_ACTIVE_JOBS, 150_000),
+    srMaxDetails: positiveNumber(process.env.COLLECTOR_SR_MAX_DETAILS, 400),
   });
   process.exitCode = exitCode;
 }

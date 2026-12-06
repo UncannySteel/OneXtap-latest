@@ -334,3 +334,147 @@ test('a recent posting passes the cutoff; a capCutoff error means no cutoff and 
   assert.equal(stats.jobs_skipped_cap, 0);
   assert.ok(log.entries.some((e) => e.level === 'warn' && /cutoff/.test(e.msg)));
 });
+
+// ------------------------------------------------------------ wantsKnownJobs
+
+// A source that wants the stored jobs. `board(slug, args)` gives the postings;
+// every fetchBoard call's arguments are recorded.
+function makeKnownSource({ board, stats = { detailed: 0 } } = {}) {
+  return {
+    ats: 'smartrecruiters',
+    wantsKnownJobs: true,
+    calls: [],
+    async fetchBoard(_http, slug, options) {
+      this.calls.push({ slug, options });
+      const postings = board ? board(slug, options) : [];
+      return { ok: true, postings, attempts: 1, stats };
+    },
+    normalize(p) {
+      return {
+        external_id: p.id, title: p.title ?? `job ${p.id}`, description_text: p.carry ? null : 'd', location_raw: null,
+        countries: [], remote_type: 'unknown', apply_url: 'https://x.test/a', posted_at: null, ...(p.carry ? { carried: true } : {}),
+      };
+    },
+  };
+}
+
+function storedJob(db, company, over = {}) {
+  return db.addJob({
+    company_id: company.id, ats: 'smartrecruiters', external_id: '1', title: 'Old', location_raw: 'Berlin',
+    posted_at: '2026-12-01T00:00:00+00:00', apply_url: 'https://x.test/old', content_hash: 'h1', embedding_key: null, ...over,
+  });
+}
+
+test('a wantsKnownJobs source gets known (with fresh), cutoff, today and maxDetails', async () => {
+  const db = createFakeDb();
+  const company = db.addCompany({ ats: 'smartrecruiters', slug: 'Acme' });
+  storedJob(db, company, { external_id: '1', content_hash: 'h1', embedding_key: 'h1:v1' });
+  storedJob(db, company, { external_id: '2', content_hash: 'h2', embedding_key: 'h2:v0' });
+  storedJob(db, company, { external_id: '3', content_hash: 'h3', embedding_key: null });
+  const other = db.addCompany({ ats: 'lever', slug: 'z' });
+  db.addJob({ company_id: other.id, ats: 'lever', external_id: 'x1', content_hash: 'h', posted_at: '2026-12-03T00:00:00.000Z' });
+  const sr = makeKnownSource();
+  const clock = () => new Date('2026-12-06T12:00:00.000Z');
+  await run(db, { smartrecruiters: sr }, { ...embedHooks(fakeEmbedder()), maxActive: 1, srMaxDetails: 55, now: clock });
+  assert.equal(sr.calls.length, 1);
+  const { slug, options } = sr.calls[0];
+  assert.equal(slug, 'Acme');
+  assert.equal(options.maxDetails, 55);
+  assert.equal(options.cutoff, '2026-12-03T00:00:00.000Z');
+  assert.equal(options.today, Math.floor(Date.parse('2026-12-06T12:00:00.000Z') / 86_400_000));
+  assert.deepEqual([...options.known.keys()], ['1', '2', '3']);
+  assert.deepEqual(options.known.get('1'), {
+    title: 'Old', location_raw: 'Berlin', posted_at: '2026-12-01T00:00:00+00:00', apply_url: 'https://x.test/old', content_hash: 'h1', fresh: true,
+  });
+  assert.equal(options.known.get('2').fresh, false, 'a stale embedding key');
+  assert.equal(options.known.get('3').fresh, false, 'no embedding yet');
+});
+
+test('known rows are fresh when there is no embedder; maxDetails defaults to 400', async () => {
+  const db = createFakeDb();
+  const company = db.addCompany({ ats: 'smartrecruiters', slug: 'Acme' });
+  storedJob(db, company, { embedding_key: null });
+  const sr = makeKnownSource();
+  await run(db, { smartrecruiters: sr });
+  assert.equal(sr.calls[0].options.known.get('1').fresh, true);
+  assert.equal(sr.calls[0].options.maxDetails, 400);
+  assert.equal(sr.calls[0].options.cutoff, null);
+});
+
+test('the stored rows are read once and handed to syncCompany: a carried posting keeps its hash', async () => {
+  const db = createFakeDb();
+  const company = db.addCompany({ ats: 'smartrecruiters', slug: 'Acme' });
+  storedJob(db, company, { external_id: '1', content_hash: 'kept-hash', skills: ['go'] });
+  const sr = makeKnownSource({ board: () => [{ id: '1', carry: true }, { id: '2' }] });
+  const { stats, exitCode } = await run(db, { smartrecruiters: sr });
+  assert.equal(exitCode, 0);
+  assert.equal(db.calls.filter((c) => c === 'listCompanyJobs').length, 1);
+  assert.equal(db.jobs.find((j) => j.external_id === '1').content_hash, 'kept-hash');
+  assert.equal(stats.jobs_carried, 1);
+  assert.equal(stats.jobs_new, 1);
+  assert.equal(stats.jobs_unchanged, 1);
+});
+
+test('other sources are called with (http, slug) only and read the rows in syncCompany', async () => {
+  const db = createFakeDb();
+  db.addCompany({ ats: 'greenhouse', slug: 'a' });
+  const seen = [];
+  const src = makeSource('greenhouse');
+  const fetchBoard = src.fetchBoard;
+  src.fetchBoard = function (...args) {
+    seen.push(args.length);
+    return fetchBoard.apply(this, args);
+  };
+  const { stats } = await run(db, { greenhouse: src });
+  assert.deepEqual(seen, [2]);
+  assert.equal(stats.jobs_carried, 0);
+  assert.equal(stats.detail_calls, 0);
+});
+
+test('a listCompanyJobs throw fails that company only: no fetch, no failure streak, the others sync', async () => {
+  const db = createFakeDb();
+  const bad = db.addCompany({ ats: 'smartrecruiters', slug: 'Bad' });
+  db.addCompany({ ats: 'greenhouse', slug: 'a' });
+  const real = db.listCompanyJobs;
+  db.listCompanyJobs = async (id) => {
+    if (id === bad.id) throw new Error('listCompanyJobs: boom (57014)');
+    return real(id);
+  };
+  const sr = makeKnownSource();
+  const { exitCode, stats, log } = await run(db, { smartrecruiters: sr, greenhouse: makeSource('greenhouse') });
+  assert.equal(exitCode, 0);
+  assert.deepEqual(sr.calls, []);
+  assert.equal(stats.companies_failed, 1);
+  assert.equal(stats.companies_ok, 1);
+  assert.equal(stats.jobs_new, 1);
+  assert.equal(db.companies.find((c) => c.id === bad.id).consecutive_failures, 0);
+  assert.ok(log.entries.some((e) => e.level === 'error' && /stored jobs/.test(e.msg) && e.fields.slug === 'Bad'));
+});
+
+test('detail_calls and jobs_carried are summed into the stats and the notes', async () => {
+  const db = createFakeDb();
+  for (const slug of ['A', 'B']) {
+    const c = db.addCompany({ ats: 'smartrecruiters', slug });
+    storedJob(db, c, { external_id: '1' });
+  }
+  const sr = makeKnownSource({ board: () => [{ id: '1', carry: true }], stats: { detailed: 7 } });
+  const { stats } = await run(db, { smartrecruiters: sr });
+  assert.equal(stats.detail_calls, 14);
+  assert.equal(stats.jobs_carried, 2);
+  assert.match(finished(db).notes, /jobs_skipped_cap=0; detail_calls=14; jobs_carried=2/);
+});
+
+test('detail calls of a board that failed still count; a failed board carries nothing', async () => {
+  const db = createFakeDb();
+  const c = db.addCompany({ ats: 'smartrecruiters', slug: 'A' });
+  storedJob(db, c);
+  const sr = makeKnownSource();
+  sr.fetchBoard = async () => ({ ok: false, reason: 'detail_failures', status: 0, attempts: 9, stats: { detailed: 6 } });
+  const { stats, log } = await run(db, { smartrecruiters: sr });
+  assert.equal(stats.detail_calls, 6);
+  assert.equal(stats.jobs_carried, 0);
+  assert.equal(stats.companies_failed, 1);
+  assert.equal(db.companies[0].consecutive_failures, 1);
+  assert.ok(log.entries.some((e) => e.msg === 'board failed' && e.fields.reason === 'detail_failures'));
+  assert.equal(db.jobs[0].is_active, true);
+});

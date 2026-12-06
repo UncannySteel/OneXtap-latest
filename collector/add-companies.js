@@ -26,7 +26,9 @@ async function resolveBoard(input, sources, http) {
 
   let lastReason = 'no board found';
   for (const ats of candidates) {
-    const result = await sources[ats].fetchBoard(http, found.slug);
+    // A source that can check a board more cheaply than reading it says so.
+    const source = sources[ats];
+    const result = await (source.probeBoard ?? source.fetchBoard).call(source, http, found.slug);
     if (result.ok && result.postings.length > 0) {
       return { ats, slug: found.slug, count: result.postings.length, name: result.companyName || null };
     }

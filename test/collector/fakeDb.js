@@ -103,8 +103,13 @@ export function createFakeDb({
       enter('listCompanyJobs');
       return db.jobs
         .filter((j) => j.company_id === companyId)
-        .map(({ external_id, content_hash, is_active, embedding_key }) => (
-          { external_id, content_hash, is_active, embedding_key: embedding_key ?? null }));
+        .map(({
+          external_id, content_hash, is_active, embedding_key, title, location_raw, posted_at, apply_url,
+          skills, role_families, seniority,
+        }) => ({
+          external_id, content_hash, is_active, embedding_key: embedding_key ?? null,
+          title, location_raw, posted_at, apply_url, skills, role_families, seniority,
+        }));
     },
     async upsertJobs(rows) {
       enter('upsertJobs');

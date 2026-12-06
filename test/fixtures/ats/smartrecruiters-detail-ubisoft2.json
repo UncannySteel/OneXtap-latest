@@ -1,0 +1,158 @@
+{
+  "id": "744000165328800",
+  "name": "Coordonnateur·trice administratif·ve",
+  "uuid": "e1698d17-f8a7-41e5-a173-7168a10d4cdb",
+  "jobId": "44476f99-e548-48b3-9812-4eed211ca81f",
+  "jobAdId": "62baea7f-4c1a-4de9-9a80-9f2a4eaf0f4b",
+  "defaultJobAd": true,
+  "refNumber": "REF32061O",
+  "company": {
+    "name": "Ubisoft",
+    "identifier": "Ubisoft2"
+  },
+  "location": {
+    "city": "Montreal",
+    "region": "QC",
+    "country": "ca",
+    "remote": false,
+    "hybrid": false,
+    "latitude": "45.5018869",
+    "longitude": "-73.56739189999999",
+    "fullLocation": "Montreal, QC, Canada"
+  },
+  "customField": [
+    {
+      "fieldId": "56c253c2e4b0cabf01d19d37",
+      "fieldLabel": "Organizational Unit",
+      "valueId": "21cb51c2-24e9-4088-8f65-52ce10f74bcf",
+      "valueLabel": "Montréal studio"
+    },
+    {
+      "fieldId": "56c2539de4b0cabf01d19d36",
+      "fieldLabel": "Recruitment Programs",
+      "valueId": "cb9660da-dde8-48ec-ba09-d33d9bb77edc",
+      "valueLabel": "N/A"
+    },
+    {
+      "fieldId": "5bb3995c6d8bc56bc081b87d",
+      "fieldLabel": "Contract",
+      "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+      "valueLabel": "Permanent"
+    },
+    {
+      "fieldId": "6ada082b6ae170d3b7d5b0cc",
+      "fieldLabel": "MU/zone work location",
+      "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+      "valueLabel": "Not applicable"
+    },
+    {
+      "fieldId": "68e4ce369c52964c7125078a",
+      "fieldLabel": "Job Family",
+      "valueId": "eb65d615-84fc-411d-9bec-b79890f3732d",
+      "valueLabel": "Facilities Management & Workplace Services"
+    },
+    {
+      "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+      "fieldLabel": "Brands",
+      "valueId": "default",
+      "valueLabel": "Ubisoft"
+    },
+    {
+      "fieldId": "6904811aa8fa2db78e2ee2ed",
+      "fieldLabel": "Job  Function",
+      "valueId": "ecce2161-ffe8-4b4d-86fa-bec2eed3b35b",
+      "valueLabel": "Workplace Services"
+    },
+    {
+      "fieldId": "691ca2ee342dfb96e5364508",
+      "fieldLabel": "Reference Job",
+      "valueId": "55380e2f-6601-474c-a8aa-1729b346c102",
+      "valueLabel": "Workplace Services Specialist"
+    },
+    {
+      "fieldId": "6a158e3c77b1f5657b57af9d",
+      "fieldLabel": "Management Unit L0&1 (New)",
+      "valueId": "62637202-e40e-4b9b-b287-b354affa8ddc",
+      "valueLabel": "CORPORATE"
+    },
+    {
+      "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+      "fieldLabel": "Department",
+      "valueId": "13847731",
+      "valueLabel": "Ubisoft"
+    },
+    {
+      "fieldId": "COUNTRY",
+      "fieldLabel": "Country/Region",
+      "valueId": "ca",
+      "valueLabel": "Canada"
+    },
+    {
+      "fieldId": "6904797c56f594d5ed50988d",
+      "fieldLabel": "Work flexibility",
+      "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+      "valueLabel": "Office-based"
+    },
+    {
+      "fieldId": "5def94650389ad3cc4be9d17",
+      "fieldLabel": "OU sub location (select when applicable)",
+      "valueId": "8282aec3-a755-4c6d-b27f-88e4344879af",
+      "valueLabel": "Canada"
+    }
+  ],
+  "releasedDate": "2026-12-04T21:02:45.610Z",
+  "creator": {
+    "name": "",
+    "avatarUrl": ""
+  },
+  "postingUrl": "https://jobs.smartrecruiters.com/Ubisoft2/744000165328800-coordonnateur-trice-administratif-ve",
+  "applyUrl": "https://jobs.smartrecruiters.com/Ubisoft2/744000165328800-coordonnateur-trice-administratif-ve?oga=true",
+  "referralUrl": "https://jobs.smartrecruiters.com/external-referrals/company/Ubisoft2/publication/e1698d17-f8a7-41e5-a173-7168a10d4cdb?dcr_ci=Ubisoft2",
+  "jobAd": {
+    "sections": {
+      "companyDescription": {
+        "title": "Company Description",
+        "text": "<p>Ubisoft est une référence mondiale du jeu vidéo, avec des équipes réparties aux quatre coins du monde qui créent des expériences de jeu originales et mémorables, de Assassin’s Creed à Rainbow Six en passant par Just Dance et bien d’autres encore. Nous croyons que la diversité des points de vue fait progresser à la fois les joueurs et les équipes. Si vous êtes passionné·e par l’innovation et que vous souhaitez repousser les limites du divertissement, rejoignez notre aventure et aidez-nous à créer l’inconnu!</p>"
+      },
+      "jobDescription": {
+        "title": "Job Description",
+        "text": "<p><strong>Description du poste</strong><br>\nEn tant que&#xa0;Coordonnateur·trice administratif·ve à Ubisoft Montréal, vous soutiendrez les activités administratives et de résilience du studio. Vous relèverez de la personne responsable de la résilience du studio et travaillerez selon les directives et les procédures établies.</p><p><strong>Ce que vous ferez:</strong></p><ul><li>Coordonner les services d’accueil, notamment répondre aux appels et accueillir les personnes en visite;</li><li>Gérer la réception et l’expédition des lettres, colis et télécopies;</li><li>Répondre aux demandes du personnel, résoudre les problèmes courants et accomplir les tâches confiées ou connexes;</li><li>Soutenir les activités administratives du studio et gérer les documents papier et électroniques;</li><li>Coordonner les processus et les demandes liés à la sécurité physique;</li><li>Mettre à jour le manuel de bureau, les documents et les dossiers;</li><li>Collaborer avec l’équipe pour améliorer les processus existants au besoin;</li><li>Contribuer aux projets de résilience et soutenir la préparation aux interventions d’urgence;</li><li>Soutenir les activités de santé et sécurité pour aider le studio à respecter la réglementation applicable;</li><li>Soutenir les formations internes sur la prévention et la sensibilisation aux menaces.</li></ul>"
+      },
+      "qualifications": {
+        "title": "Qualifications",
+        "text": "<p><strong>Ce que vous apportez à l'équipe:&#xa0;</strong></p><ul><li>Offrir un service attentionné au personnel et aux personnes en visite;</li><li>Coordonner plusieurs initiatives avec organisation et assurer un suivi administratif rigoureux;</li><li>Communiquer clairement et entretenir de bonnes relations de travail;</li><li>Rédiger des documents clairs et structurés;</li><li>Vous adapter au changement et faire preuve de débrouillardise avec peu de supervision;</li><li>Communiquer efficacement en français et en anglais, à l’oral comme à l’écrit, afin de collaborer avec des équipes et partenaires à l’échelle mondiale;</li><li>Utiliser les logiciels Microsoft Office;</li><li>Posséder des notions de gestion de projet, un atout.</li></ul>"
+      },
+      "additionalInformation": {
+        "title": "Additional Information",
+        "text": ""
+      }
+    }
+  },
+  "active": true,
+  "visibility": "PUBLIC",
+  "industry": {
+    "id": "entertainment",
+    "label": "Entertainment"
+  },
+  "function": {
+    "id": "other",
+    "label": "Other"
+  },
+  "department": {
+    "id": 13847731,
+    "label": "Ubisoft"
+  },
+  "experienceLevel": {
+    "id": "entry_level",
+    "label": "Entry Level"
+  },
+  "typeOfEmployment": {
+    "id": "permanent",
+    "label": "Full-time"
+  },
+  "language": {
+    "code": "en",
+    "label": "English",
+    "labelNative": "English (US)"
+  }
+}

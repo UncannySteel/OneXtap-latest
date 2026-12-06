@@ -480,3 +480,138 @@ test('a null cutoff skips nothing, and a skipped posting is not a vanished one',
   assert.equal(cut.jobsDeactivated, 0);
   assert.equal(db.jobs.find((j) => j.external_id === '1').is_active, true);
 });
+
+// ------------------------------------------------------------ carried postings
+
+// A posting that normalizes to a carried job: no description, the stored
+// apply_url. Same fields as `source`, plus `carried: true`.
+const carrySource = {
+  ats: 'smartrecruiters',
+  normalize(p) {
+    return {
+      external_id: String(p.id),
+      title: p.title ?? 'T',
+      description_text: null,
+      location_raw: p.loc ?? null,
+      countries: ['DE'],
+      remote_type: 'hybrid',
+      apply_url: `https://x.test/carry/${p.id}`,
+      posted_at: '2026-12-01T00:00:00.000Z',
+      carried: true,
+    };
+  },
+};
+
+function carrySetup(stored = {}) {
+  const db = createFakeDb();
+  const company = db.addCompany({ ats: 'smartrecruiters', slug: 'acme' });
+  const log = createFakeLog();
+  const stale = db.addJob({
+    company_id: company.id, ats: 'smartrecruiters', external_id: '1', title: 'T', content_hash: 'stored-hash',
+    skills: ['go'], role_families: ['backend'], seniority: 'senior', embedding: [1], embedding_key: 'key-1', apply_url: 'https://old.test/1',
+    ...stored,
+  });
+  const run = (result, extra = {}) => syncCompany({ db, company: { ...company }, source: carrySource, result, runIso: RUN, log, ...extra });
+  return { db, company, log, run, stale };
+}
+
+test('carried: the stored hash and extraction are kept, no extraction runs, and it counts as unchanged and carried', async () => {
+  const { db, run } = carrySetup();
+  let extracted = 0;
+  const out = await run(ok([{ id: 1, loc: 'Berlin' }]), { extract: () => { extracted += 1; return { skills: ['x'], role_families: ['y'], seniority: 'z' }; } });
+  assert.equal(out.status, 'ok');
+  assert.equal(extracted, 0);
+  assert.equal(out.jobsCarried, 1);
+  assert.equal(out.jobsUnchanged, 1);
+  assert.equal(out.jobsNew + out.jobsUpdated + out.jobsSkippedCarry, 0);
+  assert.deepEqual(out.changed, []);
+  const row = db.upserts[0][0];
+  assert.equal(row.content_hash, 'stored-hash');
+  assert.deepEqual(row.skills, ['go']);
+  assert.deepEqual(row.role_families, ['backend']);
+  assert.equal(row.seniority, 'senior');
+  assert.equal(row.apply_url, 'https://x.test/carry/1');
+  assert.equal(row.location_raw, 'Berlin');
+  assert.equal(row.is_active, true);
+  assert.equal(row.last_seen_at, RUN);
+  assert.equal(row.description_text, undefined);
+  assert.deepEqual(db.jobs[0].embedding, [1], 'the vector is untouched');
+});
+
+test('carried: never embedded, even when the stored key is stale; others still are', async () => {
+  const { db, run } = carrySetup({ embedding_key: 'old' });
+  const embedded = [];
+  const embedder = { async embed(texts) { embedded.push(...texts); return texts.map(() => [0]); } };
+  const out = await run(ok([{ id: 1 }, { id: 2 }]), {
+    embedder, embedText: (job) => job.title, embeddingKey: (h) => `${h}:v1`, embedBudget: { remaining: 10 },
+  });
+  assert.equal(out.jobsCarried, 1);
+  assert.equal(out.jobsSkippedCarry, 1);
+  assert.equal(out.embedded, 0);
+  assert.deepEqual(embedded, []);
+  assert.deepEqual(db.embeddingCalls, []);
+});
+
+test('carried: with no stored row it is skipped and counted, nothing is written for it', async () => {
+  const { db, run } = carrySetup();
+  const out = await run(ok([{ id: 1 }, { id: 99 }]));
+  assert.equal(out.status, 'ok');
+  assert.equal(out.jobsSkippedCarry, 1);
+  assert.equal(out.jobsCarried, 1);
+  assert.equal(out.jobsNew, 0);
+  assert.deepEqual(db.upserts[0].map((r) => r.external_id), ['1']);
+  assert.equal(db.jobs.length, 1);
+});
+
+test('carried: a board of only unknown carried postings writes nothing and still succeeds', async () => {
+  const { db, run } = carrySetup();
+  const out = await run(ok([{ id: 99 }]));
+  assert.equal(out.status, 'ok');
+  assert.equal(out.jobsSkippedCarry, 1);
+  assert.equal(db.calls.includes('upsertJobs'), false);
+  assert.equal(out.jobsDeactivated, 1, 'row 1 was not listed, so it is gone');
+});
+
+test('carried: a carried posting is not deactivated, and carried rows ignore the cutoff', async () => {
+  const { db, run } = carrySetup();
+  const out = await run(ok([{ id: 1 }]), { cutoff: '2026-12-31T00:00:00.000Z' });
+  assert.equal(out.jobsDeactivated, 0);
+  assert.equal(out.jobsCarried, 1);
+  assert.equal(out.jobsSkippedCap, 0);
+  assert.equal(db.jobs[0].is_active, true);
+});
+
+test('carried and new postings mix: the new one is hashed, extracted and counted new', async () => {
+  const mixed = {
+    ats: 'smartrecruiters',
+    normalize: (p) => (p.carried ? carrySource.normalize(p) : { ...source.normalize(p), apply_url: `https://x.test/${p.id}` }),
+  };
+  const { db, company, log } = carrySetup();
+  const out = await syncCompany({
+    db, company: { ...company }, source: mixed, runIso: RUN, log,
+    result: ok([{ id: 1, carried: true }, { id: 2 }]),
+    extract: () => ({ skills: ['s'], role_families: [], seniority: null }),
+  });
+  assert.equal(out.jobsNew, 1);
+  assert.equal(out.jobsCarried, 1);
+  assert.equal(out.jobsUnchanged, 1);
+  assert.equal(db.jobs.find((j) => j.external_id === '2').content_hash, contentHash(source.normalize({ id: 2 })));
+});
+
+test('existingRows replaces the database read', async () => {
+  const { db, run } = carrySetup();
+  const rows = [{ external_id: '1', content_hash: 'given-hash', is_active: true, embedding_key: null, skills: ['rust'], role_families: [], seniority: null }];
+  const out = await run(ok([{ id: 1 }]), { existingRows: rows });
+  assert.equal(db.calls.includes('listCompanyJobs'), false);
+  assert.equal(db.upserts[0][0].content_hash, 'given-hash');
+  assert.deepEqual(db.upserts[0][0].skills, ['rust']);
+  assert.equal(out.jobsCarried, 1);
+
+  const read = carrySetup();
+  await read.run(ok([{ id: 1 }]));
+  assert.ok(read.db.calls.includes('listCompanyJobs'), 'without it the db is read');
+  const empty = carrySetup();
+  const none = await empty.run(ok([{ id: 1 }]), { existingRows: [] });
+  assert.equal(none.jobsSkippedCarry, 1, 'an empty list is a list');
+  assert.equal(empty.db.calls.includes('listCompanyJobs'), false);
+});

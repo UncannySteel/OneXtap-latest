@@ -1,0 +1,1256 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 111,
+  "content": [
+    {
+      "id": "744000165141779",
+      "name": "Business Development Representative",
+      "uuid": "95895fbb-e5f7-4b80-8e6c-016eee3f4269",
+      "jobAdId": "1b744b05-8a4d-41ef-8062-bbfdb3b097d7",
+      "defaultJobAd": false,
+      "refNumber": "P-1009661_3",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-12-03T23:46:11.962Z",
+      "location": {
+        "city": "San Mateo",
+        "region": "CA",
+        "country": "us",
+        "postalCode": "94401",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "San Mateo, CA, United States"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "us",
+          "valueLabel": "United States"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000165141779",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000164960599",
+      "name": "Lead - Business Systems Services ",
+      "uuid": "c85c0f3a-8cf3-4f46-a944-9d9bb9a631c9",
+      "jobAdId": "16bb29d5-ba44-4a81-8786-58fe91dbc739",
+      "defaultJobAd": true,
+      "refNumber": "P-1009195_3",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-12-03T06:56:46.822Z",
+      "location": {
+        "city": "Bengaluru",
+        "country": "in",
+        "remote": false,
+        "hybrid": false,
+        "fullLocation": "Bengaluru, , India"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "in",
+          "valueLabel": "India"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000164960599",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000164508300",
+      "name": "Enterprise Lead Account Executive – UKI ",
+      "uuid": "e4f619cc-9079-4a71-bd66-d83d53ea3cb7",
+      "jobAdId": "b90e45de-a610-4668-ada4-c63025ab8f7a",
+      "defaultJobAd": true,
+      "refNumber": "P103289",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-12-01T09:28:23.779Z",
+      "location": {
+        "city": "London",
+        "country": "gb",
+        "remote": false,
+        "hybrid": true,
+        "hybridDescription": " (Hybrid: In-office Monday, Wednesday, Thursday)",
+        "fullLocation": "London, , United Kingdom"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "gb",
+          "valueLabel": "United Kingdom"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000164508300",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000164381398",
+      "name": "Lead Account Manager, NOLA (Customer Expansion & Retention)",
+      "uuid": "679a9017-b945-4868-9630-dc02cbb616c2",
+      "jobAdId": "73a64fcb-19d2-48cc-a71b-b83b8c39c136",
+      "defaultJobAd": true,
+      "refNumber": "P-1005646_1",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-30T19:03:09.009Z",
+      "location": {
+        "city": "Miami",
+        "region": "Florida",
+        "country": "us",
+        "remote": true,
+        "hybrid": false,
+        "fullLocation": "Miami, Florida, United States"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "us",
+          "valueLabel": "United States"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000164381398",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000163478790",
+      "name": "Sales Manager Southern Brazil (PR, SC & RS) (Senior Account Executive)",
+      "uuid": "1eec89fe-837e-4bd7-9c6c-d9a5b2d6f642",
+      "jobAdId": "ff58b38f-051f-4612-b1a8-cadcd8b2531b",
+      "defaultJobAd": true,
+      "refNumber": "P103313",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-24T14:58:36.113Z",
+      "location": {
+        "city": "Guarulhos",
+        "country": "br",
+        "remote": true,
+        "hybrid": false,
+        "fullLocation": "Guarulhos, , Brazil"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "contract",
+        "label": "Contract"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "br",
+          "valueLabel": "Brazil"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000163478790",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000162406599",
+      "name": "Director, Digital Experience",
+      "uuid": "1a8ab421-8b13-4349-8313-38befb338871",
+      "jobAdId": "954db76a-97a3-43ce-a6fc-8aff59ea530f",
+      "defaultJobAd": true,
+      "refNumber": "REF8774O",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-18T23:26:30.275Z",
+      "location": {
+        "city": "San Mateo",
+        "region": "CA",
+        "country": "us",
+        "remote": false,
+        "hybrid": true,
+        "hybridDescription": "3 days a week onsite (Tuesday - Thursday)",
+        "latitude": "37.5629917",
+        "longitude": "-122.3255254",
+        "fullLocation": "San Mateo, CA, United States"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "marketing",
+        "label": "Marketing"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "director",
+        "label": "Director"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "us",
+          "valueLabel": "United States"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000162406599",
+      "language": {
+        "code": "en-GB",
+        "label": "English (UK)",
+        "labelNative": "English (UK)"
+      }
+    },
+    {
+      "id": "744000162017474",
+      "name": "Business Development Manager",
+      "uuid": "bce9ccf8-9044-4cd4-9809-139a9b554201",
+      "jobAdId": "408d7ed4-57c7-4e1f-aa3a-1e89ab2b48d7",
+      "defaultJobAd": true,
+      "refNumber": "REF8783V",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-17T08:55:35.064Z",
+      "location": {
+        "city": "Paris",
+        "region": "IDF",
+        "country": "fr",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "48.8575475",
+        "longitude": "2.3513765",
+        "fullLocation": "Paris, IDF, France"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "fr",
+          "valueLabel": "France"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000162017474",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000162322510",
+      "name": "Technical Curriculum Developer",
+      "uuid": "745914a8-cacc-4e65-a13e-bddea3ecce92",
+      "jobAdId": "68865d6c-04de-4b1c-b858-ab5ddcd84fd0",
+      "defaultJobAd": false,
+      "refNumber": "P100871_1",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-18T14:59:49.643Z",
+      "location": {
+        "city": "San Mateo",
+        "region": "CA",
+        "country": "us",
+        "remote": false,
+        "hybrid": true,
+        "hybridDescription": "3 days per week onsite (Tuesday - Thursday)",
+        "latitude": "37.5629917",
+        "longitude": "-122.3255254",
+        "fullLocation": "San Mateo, CA, United States"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "us",
+          "valueLabel": "United States"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000162322510",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000163138631",
+      "name": "Account Executive (SG Territory)",
+      "uuid": "2eaa3933-cc99-4956-b096-c9a4e99415e8",
+      "jobAdId": "21356f71-d8b4-4e32-ae22-c572b5d007d3",
+      "defaultJobAd": true,
+      "refNumber": "REF8785Q",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-23T04:45:24.436Z",
+      "location": {
+        "city": "Singapore",
+        "country": "sg",
+        "remote": true,
+        "hybrid": false,
+        "latitude": "1.2811866",
+        "longitude": "103.8503404",
+        "fullLocation": "Singapore, , Singapore"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "sg",
+          "valueLabel": "Singapore"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000163138631",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000159697710",
+      "name": "Account Executive - Enterprise (SLED)",
+      "uuid": "91cf338e-9f51-44a8-a2a2-156382dc047c",
+      "jobAdId": "3500583c-d95d-4733-a6ba-4f01868d389f",
+      "defaultJobAd": false,
+      "refNumber": "P-1009415_2",
+      "company": {
+        "identifier": "Freshworks",
+        "name": "Freshworks"
+      },
+      "releasedDate": "2026-11-04T17:55:10.999Z",
+      "location": {
+        "city": "Seattle",
+        "region": "Washington",
+        "country": "us",
+        "postalCode": "98101",
+        "remote": true,
+        "hybrid": false,
+        "fullLocation": "Seattle, Washington, United States"
+      },
+      "industry": {
+        "id": "it_and_services",
+        "label": "Information Technology And Services"
+      },
+      "department": {},
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "mid_senior_level",
+        "label": "Mid-Senior Level"
+      },
+      "customField": [
+        {
+          "fieldId": "618bba30fa9dfa25d877c58b",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Freshworks"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "us",
+          "valueLabel": "United States"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Freshworks/postings/744000159697710",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000165316250",
+      "name": "Développeuse, Développeur de données Bloomberg, TGQF",
+      "uuid": "7fdd132c-89e7-4fac-a348-cc888d50c6e8",
+      "jobAdId": "955480e0-f2a1-41fa-956a-fcaa800ae600",
+      "defaultJobAd": true,
+      "refNumber": "REF31802P",
+      "company": {
+        "identifier": "Ubisoft2",
+        "name": "Ubisoft"
+      },
+      "releasedDate": "2026-12-04T19:28:25.957Z",
+      "location": {
+        "city": "Montreal",
+        "region": "QC",
+        "country": "ca",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "45.5018869",
+        "longitude": "-73.56739189999999",
+        "fullLocation": "Montreal, QC, Canada"
+      },
+      "industry": {
+        "id": "computer_games",
+        "label": "Computer Games"
+      },
+      "department": {
+        "id": "13847731",
+        "label": "Ubisoft"
+      },
+      "function": {
+        "id": "production",
+        "label": "Production"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "not_applicable",
+        "label": "Not Applicable"
+      },
+      "customField": [
+        {
+          "fieldId": "56c253c2e4b0cabf01d19d37",
+          "fieldLabel": "Organizational Unit",
+          "valueId": "21cb51c2-24e9-4088-8f65-52ce10f74bcf",
+          "valueLabel": "Montréal studio"
+        },
+        {
+          "fieldId": "5bb3995c6d8bc56bc081b87d",
+          "fieldLabel": "Contract",
+          "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+          "valueLabel": "Permanent"
+        },
+        {
+          "fieldId": "6ada082b6ae170d3b7d5b0cc",
+          "fieldLabel": "MU/zone work location",
+          "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+          "valueLabel": "Not applicable"
+        },
+        {
+          "fieldId": "68e4ce369c52964c7125078a",
+          "fieldLabel": "Job Family",
+          "valueId": "43fccb43-cd89-4548-ab8b-24ab8e79edec",
+          "valueLabel": "Software Development"
+        },
+        {
+          "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "6904811aa8fa2db78e2ee2ed",
+          "fieldLabel": "Job  Function",
+          "valueId": "04bddbab-4106-4bb0-b5b2-b6edfe367f07",
+          "valueLabel": "Software Development Data"
+        },
+        {
+          "fieldId": "691ca2ee342dfb96e5364508",
+          "fieldLabel": "Reference Job",
+          "valueId": "9f5f9daf-3971-4e67-bec0-6de4ee98cb1f",
+          "valueLabel": "Data Developer"
+        },
+        {
+          "fieldId": "6a158e3c77b1f5657b57af9d",
+          "fieldLabel": "Management Unit L0&1 (New)",
+          "valueId": "175a89b5-c614-43f6-bbfb-eebe36ed8c35",
+          "valueLabel": "TECHNOLOGY & PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+          "fieldLabel": "Department",
+          "valueId": "13847731",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "ca",
+          "valueLabel": "Canada"
+        },
+        {
+          "fieldId": "5937f94ee4b0e8ba74f2a99c",
+          "fieldLabel": "Management Unit L2 (New)",
+          "valueId": "6b0d3b28-b32b-4768-bf90-7a45329f3d76",
+          "valueLabel": "PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "6904797c56f594d5ed50988d",
+          "fieldLabel": "Work flexibility",
+          "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+          "valueLabel": "Office-based"
+        },
+        {
+          "fieldId": "5def94650389ad3cc4be9d17",
+          "fieldLabel": "OU sub location (select when applicable)",
+          "valueId": "8282aec3-a755-4c6d-b27f-88e4344879af",
+          "valueLabel": "Canada"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Ubisoft2/postings/744000165316250",
+      "language": {
+        "code": "fr",
+        "label": "French",
+        "labelNative": "français"
+      }
+    },
+    {
+      "id": "744000165234384",
+      "name": "Data Steward Financial Planning (H/F/NB)",
+      "uuid": "3f6a381e-e093-4331-a234-c46723daf05b",
+      "jobAdId": "0e0d0b7d-5636-4d63-b6c7-d36d0e449006",
+      "defaultJobAd": true,
+      "refNumber": "REF32360Z",
+      "company": {
+        "identifier": "Ubisoft2",
+        "name": "Ubisoft"
+      },
+      "releasedDate": "2026-12-04T12:57:21.039Z",
+      "location": {
+        "city": "Paris",
+        "region": "IDF",
+        "country": "fr",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "48.8575475",
+        "longitude": "2.3513765",
+        "fullLocation": "Paris, IDF, France"
+      },
+      "industry": {
+        "id": "entertainment",
+        "label": "Entertainment"
+      },
+      "department": {
+        "id": "13847731",
+        "label": "Ubisoft"
+      },
+      "function": {
+        "id": "information_technology",
+        "label": "Information Technology"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      },
+      "customField": [
+        {
+          "fieldId": "56c253c2e4b0cabf01d19d37",
+          "fieldLabel": "Organizational Unit",
+          "valueId": "062089e7-20d3-406f-b8e2-fb3c4db53355",
+          "valueLabel": "International Production HQ"
+        },
+        {
+          "fieldId": "56c2539de4b0cabf01d19d36",
+          "fieldLabel": "Recruitment Programs",
+          "valueId": "cb9660da-dde8-48ec-ba09-d33d9bb77edc",
+          "valueLabel": "N/A"
+        },
+        {
+          "fieldId": "5bb3995c6d8bc56bc081b87d",
+          "fieldLabel": "Contract",
+          "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+          "valueLabel": "Permanent"
+        },
+        {
+          "fieldId": "6ada082b6ae170d3b7d5b0cc",
+          "fieldLabel": "MU/zone work location",
+          "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+          "valueLabel": "Not applicable"
+        },
+        {
+          "fieldId": "68e4ce369c52964c7125078a",
+          "fieldLabel": "Job Family",
+          "valueId": "0642822f-d4c7-4982-b407-d55c6406ba95",
+          "valueLabel": "Data"
+        },
+        {
+          "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "6904811aa8fa2db78e2ee2ed",
+          "fieldLabel": "Job  Function",
+          "valueId": "26a2fa71-5958-4d41-9498-115a1fdbf51d",
+          "valueLabel": "Data Governance"
+        },
+        {
+          "fieldId": "691ca2ee342dfb96e5364508",
+          "fieldLabel": "Reference Job",
+          "valueId": "7993d800-4cec-43ec-9535-78ba1870ebed",
+          "valueLabel": "Data Steward"
+        },
+        {
+          "fieldId": "6a158e3c77b1f5657b57af9d",
+          "fieldLabel": "Management Unit L0&1 (New)",
+          "valueId": "48da74f0-98ae-465c-8b68-e24115852db1",
+          "valueLabel": "FP&A GROUP"
+        },
+        {
+          "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+          "fieldLabel": "Department",
+          "valueId": "13847731",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "fr",
+          "valueLabel": "France"
+        },
+        {
+          "fieldId": "6904797c56f594d5ed50988d",
+          "fieldLabel": "Work flexibility",
+          "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+          "valueLabel": "Office-based"
+        },
+        {
+          "fieldId": "5def94650389ad3cc4be9d17",
+          "fieldLabel": "OU sub location (select when applicable)",
+          "valueId": "dc4c4c86-673c-4594-bc36-6dbdd6310e11",
+          "valueLabel": "France"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Ubisoft2/postings/744000165234384",
+      "language": {
+        "code": "fr",
+        "label": "French",
+        "labelNative": "français"
+      }
+    },
+    {
+      "id": "744000165328800",
+      "name": "Coordonnateur·trice administratif·ve",
+      "uuid": "e1698d17-f8a7-41e5-a173-7168a10d4cdb",
+      "jobAdId": "62baea7f-4c1a-4de9-9a80-9f2a4eaf0f4b",
+      "defaultJobAd": true,
+      "refNumber": "REF32061O",
+      "company": {
+        "identifier": "Ubisoft2",
+        "name": "Ubisoft"
+      },
+      "releasedDate": "2026-12-04T21:02:45.610Z",
+      "location": {
+        "city": "Montreal",
+        "region": "QC",
+        "country": "ca",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "45.5018869",
+        "longitude": "-73.56739189999999",
+        "fullLocation": "Montreal, QC, Canada"
+      },
+      "industry": {
+        "id": "entertainment",
+        "label": "Entertainment"
+      },
+      "department": {
+        "id": "13847731",
+        "label": "Ubisoft"
+      },
+      "function": {
+        "id": "other",
+        "label": "Other"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "entry_level",
+        "label": "Entry Level"
+      },
+      "customField": [
+        {
+          "fieldId": "56c253c2e4b0cabf01d19d37",
+          "fieldLabel": "Organizational Unit",
+          "valueId": "21cb51c2-24e9-4088-8f65-52ce10f74bcf",
+          "valueLabel": "Montréal studio"
+        },
+        {
+          "fieldId": "56c2539de4b0cabf01d19d36",
+          "fieldLabel": "Recruitment Programs",
+          "valueId": "cb9660da-dde8-48ec-ba09-d33d9bb77edc",
+          "valueLabel": "N/A"
+        },
+        {
+          "fieldId": "5bb3995c6d8bc56bc081b87d",
+          "fieldLabel": "Contract",
+          "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+          "valueLabel": "Permanent"
+        },
+        {
+          "fieldId": "6ada082b6ae170d3b7d5b0cc",
+          "fieldLabel": "MU/zone work location",
+          "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+          "valueLabel": "Not applicable"
+        },
+        {
+          "fieldId": "68e4ce369c52964c7125078a",
+          "fieldLabel": "Job Family",
+          "valueId": "eb65d615-84fc-411d-9bec-b79890f3732d",
+          "valueLabel": "Facilities Management & Workplace Services"
+        },
+        {
+          "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "6904811aa8fa2db78e2ee2ed",
+          "fieldLabel": "Job  Function",
+          "valueId": "ecce2161-ffe8-4b4d-86fa-bec2eed3b35b",
+          "valueLabel": "Workplace Services"
+        },
+        {
+          "fieldId": "691ca2ee342dfb96e5364508",
+          "fieldLabel": "Reference Job",
+          "valueId": "55380e2f-6601-474c-a8aa-1729b346c102",
+          "valueLabel": "Workplace Services Specialist"
+        },
+        {
+          "fieldId": "6a158e3c77b1f5657b57af9d",
+          "fieldLabel": "Management Unit L0&1 (New)",
+          "valueId": "62637202-e40e-4b9b-b287-b354affa8ddc",
+          "valueLabel": "CORPORATE"
+        },
+        {
+          "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+          "fieldLabel": "Department",
+          "valueId": "13847731",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "ca",
+          "valueLabel": "Canada"
+        },
+        {
+          "fieldId": "6904797c56f594d5ed50988d",
+          "fieldLabel": "Work flexibility",
+          "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+          "valueLabel": "Office-based"
+        },
+        {
+          "fieldId": "5def94650389ad3cc4be9d17",
+          "fieldLabel": "OU sub location (select when applicable)",
+          "valueId": "8282aec3-a755-4c6d-b27f-88e4344879af",
+          "valueLabel": "Canada"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Ubisoft2/postings/744000165328800",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000165317264",
+      "name": "Data Developer, Bloomberg, TGQF ",
+      "uuid": "95eba540-d3fb-4ecb-af1c-dfbc528d8183",
+      "jobAdId": "245cb299-4ed7-4456-b6b3-b6956db16789",
+      "defaultJobAd": false,
+      "refNumber": "REF31802P",
+      "company": {
+        "identifier": "Ubisoft2",
+        "name": "Ubisoft"
+      },
+      "releasedDate": "2026-12-04T19:36:24.606Z",
+      "location": {
+        "city": "Montreal",
+        "region": "QC",
+        "country": "ca",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "45.5018869",
+        "longitude": "-73.56739189999999",
+        "fullLocation": "Montreal, QC, Canada"
+      },
+      "industry": {
+        "id": "computer_games",
+        "label": "Computer Games"
+      },
+      "department": {
+        "id": "13847731",
+        "label": "Ubisoft"
+      },
+      "function": {
+        "id": "production",
+        "label": "Production"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "not_applicable",
+        "label": "Not Applicable"
+      },
+      "customField": [
+        {
+          "fieldId": "56c253c2e4b0cabf01d19d37",
+          "fieldLabel": "Organizational Unit",
+          "valueId": "21cb51c2-24e9-4088-8f65-52ce10f74bcf",
+          "valueLabel": "Montréal studio"
+        },
+        {
+          "fieldId": "5bb3995c6d8bc56bc081b87d",
+          "fieldLabel": "Contract",
+          "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+          "valueLabel": "Permanent"
+        },
+        {
+          "fieldId": "6ada082b6ae170d3b7d5b0cc",
+          "fieldLabel": "MU/zone work location",
+          "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+          "valueLabel": "Not applicable"
+        },
+        {
+          "fieldId": "68e4ce369c52964c7125078a",
+          "fieldLabel": "Job Family",
+          "valueId": "43fccb43-cd89-4548-ab8b-24ab8e79edec",
+          "valueLabel": "Software Development"
+        },
+        {
+          "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "6904811aa8fa2db78e2ee2ed",
+          "fieldLabel": "Job  Function",
+          "valueId": "04bddbab-4106-4bb0-b5b2-b6edfe367f07",
+          "valueLabel": "Software Development Data"
+        },
+        {
+          "fieldId": "691ca2ee342dfb96e5364508",
+          "fieldLabel": "Reference Job",
+          "valueId": "9f5f9daf-3971-4e67-bec0-6de4ee98cb1f",
+          "valueLabel": "Data Developer"
+        },
+        {
+          "fieldId": "6a158e3c77b1f5657b57af9d",
+          "fieldLabel": "Management Unit L0&1 (New)",
+          "valueId": "175a89b5-c614-43f6-bbfb-eebe36ed8c35",
+          "valueLabel": "TECHNOLOGY & PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+          "fieldLabel": "Department",
+          "valueId": "13847731",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "ca",
+          "valueLabel": "Canada"
+        },
+        {
+          "fieldId": "5937f94ee4b0e8ba74f2a99c",
+          "fieldLabel": "Management Unit L2 (New)",
+          "valueId": "6b0d3b28-b32b-4768-bf90-7a45329f3d76",
+          "valueLabel": "PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "6904797c56f594d5ed50988d",
+          "fieldLabel": "Work flexibility",
+          "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+          "valueLabel": "Office-based"
+        },
+        {
+          "fieldId": "5def94650389ad3cc4be9d17",
+          "fieldLabel": "OU sub location (select when applicable)",
+          "valueId": "8282aec3-a755-4c6d-b27f-88e4344879af",
+          "valueLabel": "Canada"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Ubisoft2/postings/744000165317264",
+      "language": {
+        "code": "en",
+        "label": "English",
+        "labelNative": "English (US)"
+      }
+    },
+    {
+      "id": "744000165052540",
+      "name": "Développeuse, développeur Web Esport - Rainbow Six Siege",
+      "uuid": "356e4605-1c0a-4d0a-bd6a-7c4405c423f9",
+      "jobAdId": "2f8e2ba6-712c-44a1-8f96-c02cd35197f1",
+      "defaultJobAd": true,
+      "refNumber": "REF31619Q",
+      "company": {
+        "identifier": "Ubisoft2",
+        "name": "Ubisoft"
+      },
+      "releasedDate": "2026-12-03T14:15:38.422Z",
+      "location": {
+        "city": "Montreal",
+        "region": "QC",
+        "country": "ca",
+        "remote": false,
+        "hybrid": false,
+        "latitude": "45.5016889",
+        "longitude": "-73.56725599999999",
+        "fullLocation": "Montreal, QC, Canada"
+      },
+      "industry": {
+        "id": "computer_games",
+        "label": "Computer Games"
+      },
+      "department": {
+        "id": "13847731",
+        "label": "Ubisoft"
+      },
+      "function": {
+        "id": "information_technology",
+        "label": "Information Technology"
+      },
+      "typeOfEmployment": {
+        "id": "permanent",
+        "label": "Full-time"
+      },
+      "experienceLevel": {
+        "id": "not_applicable",
+        "label": "Not Applicable"
+      },
+      "customField": [
+        {
+          "fieldId": "56c253c2e4b0cabf01d19d37",
+          "fieldLabel": "Organizational Unit",
+          "valueId": "21cb51c2-24e9-4088-8f65-52ce10f74bcf",
+          "valueLabel": "Montréal studio"
+        },
+        {
+          "fieldId": "5bb3995c6d8bc56bc081b87d",
+          "fieldLabel": "Contract",
+          "valueId": "b5a86fc0-2681-4b3c-98b6-b73a4be23ef1",
+          "valueLabel": "Permanent"
+        },
+        {
+          "fieldId": "6ada082b6ae170d3b7d5b0cc",
+          "fieldLabel": "MU/zone work location",
+          "valueId": "08889926-b1db-4491-a364-c178e54f2253",
+          "valueLabel": "Not applicable"
+        },
+        {
+          "fieldId": "68e4ce369c52964c7125078a",
+          "fieldLabel": "Job Family",
+          "valueId": "43fccb43-cd89-4548-ab8b-24ab8e79edec",
+          "valueLabel": "Software Development"
+        },
+        {
+          "fieldId": "56d1aa7ae4b0a07f777a4ef4",
+          "fieldLabel": "Brands",
+          "valueId": "default",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "6904811aa8fa2db78e2ee2ed",
+          "fieldLabel": "Job  Function",
+          "valueId": "00698f79-7c89-487d-96db-9b54fd7e350a",
+          "valueLabel": "Software Development Online"
+        },
+        {
+          "fieldId": "691ca2ee342dfb96e5364508",
+          "fieldLabel": "Reference Job",
+          "valueId": "ec4ff2e6-3638-42e2-8bc1-fbe78593d5f4",
+          "valueLabel": "Software Developer Online Front End"
+        },
+        {
+          "fieldId": "6a158e3c77b1f5657b57af9d",
+          "fieldLabel": "Management Unit L0&1 (New)",
+          "valueId": "175a89b5-c614-43f6-bbfb-eebe36ed8c35",
+          "valueLabel": "TECHNOLOGY & PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "58b7e4d0e4b09a6d37a0cd8b",
+          "fieldLabel": "Department",
+          "valueId": "13847731",
+          "valueLabel": "Ubisoft"
+        },
+        {
+          "fieldId": "COUNTRY",
+          "fieldLabel": "Country/Region",
+          "valueId": "ca",
+          "valueLabel": "Canada"
+        },
+        {
+          "fieldId": "5937f94ee4b0e8ba74f2a99c",
+          "fieldLabel": "Management Unit L2 (New)",
+          "valueId": "6b0d3b28-b32b-4768-bf90-7a45329f3d76",
+          "valueLabel": "PRODUCTION SERVICES"
+        },
+        {
+          "fieldId": "6904797c56f594d5ed50988d",
+          "fieldLabel": "Work flexibility",
+          "valueId": "ccb10278-8410-4710-b0e7-698fc2195139",
+          "valueLabel": "Office-based"
+        },
+        {
+          "fieldId": "5def94650389ad3cc4be9d17",
+          "fieldLabel": "OU sub location (select when applicable)",
+          "valueId": "8282aec3-a755-4c6d-b27f-88e4344879af",
+          "valueLabel": "Canada"
+        }
+      ],
+      "visibility": "PUBLIC",
+      "ref": "https://api.smartrecruiters.com/v1/companies/Ubisoft2/postings/744000165052540",
+      "language": {
+        "code": "fr-CA",
+        "label": "French (Canada)",
+        "labelNative": "français (Canada)"
+      }
+    }
+  ]
+}

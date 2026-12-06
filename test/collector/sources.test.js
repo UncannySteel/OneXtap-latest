@@ -50,8 +50,8 @@ function find(list, id, key = 'id') {
 
 // ------------------------------------------------------------ registry
 
-test('SOURCES holds greenhouse, lever and ashby; default and named exports agree', () => {
-  assert.deepEqual(Object.keys(SOURCES).sort(), ['ashby', 'greenhouse', 'lever']);
+test('SOURCES holds greenhouse, lever, ashby and smartrecruiters; default and named exports agree', () => {
+  assert.deepEqual(Object.keys(SOURCES).sort(), ['ashby', 'greenhouse', 'lever', 'smartrecruiters']);
   assert.equal(SOURCES.greenhouse, greenhouse);
   assert.equal(SOURCES.lever, lever);
   assert.equal(greenhouseDefault, greenhouse);
@@ -65,7 +65,7 @@ test('SOURCES holds greenhouse, lever and ashby; default and named exports agree
 test('getSource returns a source or null, never an inherited property', () => {
   assert.equal(getSource('greenhouse'), greenhouse);
   assert.equal(getSource('lever'), lever);
-  for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'smartrecruiters', '', undefined, null, 5, {}]) {
+  for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'workday', '', undefined, null, 5, {}]) {
     assert.equal(getSource(bad), null, String(bad));
   }
 });

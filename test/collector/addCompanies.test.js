@@ -132,3 +132,48 @@ test('no inputs prints usage and exits 1', async () => {
   assert.equal(await go([]), 1);
   assert.match(lines[0], /usage/);
 });
+
+test('a source with probeBoard is probed with it; fetchBoard is not called', async () => {
+  const calls = [];
+  const sources = {
+    smartrecruiters: {
+      ats: 'smartrecruiters',
+      async fetchBoard() {
+        calls.push('fetchBoard');
+        return { ok: true, postings: [], attempts: 1 };
+      },
+      async probeBoard(_http, slug) {
+        calls.push(`probeBoard:${slug}`);
+        return { ok: true, postings: [{ id: 1 }, { id: 2 }], companyName: 'Acme Inc', attempts: 1 };
+      },
+    },
+  };
+  const db = createFakeDb();
+  const lines = [];
+  const code = await addCompanies({
+    inputs: ['https://jobs.smartrecruiters.com/Acme'], dryRun: false, sources, http: {}, db, out: (l) => lines.push(l),
+  });
+  assert.equal(code, 0);
+  assert.deepEqual(calls, ['probeBoard:Acme']);
+  assert.deepEqual([db.companies[0].ats, db.companies[0].slug, db.companies[0].name], ['smartrecruiters', 'Acme', 'Acme Inc']);
+  assert.match(lines[0], /smartrecruiters:Acme 2 postings: added/);
+});
+
+test('a probeBoard failure is reported with its reason; other sources still use fetchBoard', async () => {
+  const probed = [];
+  const sources = {
+    greenhouse: makeSource('greenhouse', { 'greenhouse:acme': { postings: 1 } }, probed),
+    smartrecruiters: {
+      ats: 'smartrecruiters',
+      async probeBoard() {
+        return { ok: false, reason: 'no postings', status: 200, attempts: 1 };
+      },
+    },
+  };
+  const lines = [];
+  const run = (input) => addCompanies({ inputs: [input], dryRun: true, sources, http: {}, db: null, out: (l) => lines.push(l) });
+  assert.equal(await run('smartrecruiters:Ghost'), 1);
+  assert.match(lines[0], /smartrecruiters:Ghost: invalid: no postings/);
+  assert.equal(await run('greenhouse:acme'), 0);
+  assert.deepEqual(probed, ['greenhouse:acme']);
+});
