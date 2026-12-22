@@ -11,7 +11,7 @@
  * provider error is worth retrying on the smaller model.
  *
  * So the definitions moved here byte-for-byte and the server imports them back
- * (server/routes/generate.js, server/routes/jobRank.js, server/lib/gemini.js,
+ * (server/routes/generate.js, server/routes/jobMatch.js, server/lib/gemini.js,
  * server/index.js). Nothing about their behaviour changed in the move.
  *
  * ═══ THE MODEL NAMES ═══

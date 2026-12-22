@@ -46,3 +46,5 @@ Thumbs.db
 .env.*.bak
 server/.env.bak
 *.env.bak
+# Job Matches: a real index for local use (docs/job-index.md). The sample beside it is committed.
+web/public/jobs-index/

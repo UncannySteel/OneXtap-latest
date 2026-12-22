@@ -817,72 +817,7 @@ button.chip:hover { border-color: var(--ink); }
   .spin, .btn.is-busy .icon, .skel { animation: none !important; }
 }
 
-/* ---------- Job Matches: tabs, and Matched for you ---------- */
-.job-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(40px, 7vh, 72px); min-width: 0; }
-.job-panel:focus { outline: none; }
-.job-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: calc(-1 * clamp(14px, 3vh, 36px));
-}
-.job-tab {
-  min-height: 40px;
-  padding: 9px 20px;
-  border: var(--rule) solid var(--bone-line);
-  border-radius: 999px;
-  background: rgba(255,255,255,.55);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.2s, background 0.2s, color 0.2s;
-}
-.job-tab:hover { border-color: var(--ink); }
-.job-tab[aria-selected="true"] { border-color: var(--ink); background: var(--ink); color: var(--citrine); }
-@media (max-width: 640px) {
-  .job-tabs { display: grid; grid-template-columns: 1fr 1fr; }
-  .job-tab { padding-inline: 10px; }
-}
-
-/* The role picker: a pill that opens a panel of toggle chips. */
-.rolepick { display: grid; gap: 8px; min-width: 0; }
-.rolepick-btn {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  max-width: 560px;
-  min-height: 48px;
-  padding: 10px 14px 10px 18px;
-  border: var(--rule) solid var(--ink);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  text-align: left;
-  cursor: pointer;
-  box-shadow: inset 4px 0 0 var(--citrine);
-  transition: box-shadow 0.2s, background 0.2s;
-}
-.rolepick-btn:hover { box-shadow: inset 4px 0 0 var(--citrine), 0 0 0 3px rgba(198,218,67,.5); }
-.rolepick-btn .icon { flex: none; margin-left: 2px; color: var(--ash-deep); transition: transform 0.35s var(--ease); }
-.rolepick-btn[aria-expanded="true"] .icon { transform: rotate(180deg); }
-.rolepick-text { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rolepick-text.is-empty { color: var(--ash-deep); font-weight: 500; }
-.rolepick-count { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--bone-2); color: var(--ash-deep); font-family: var(--mono); font-size: 11px; font-weight: 500; }
-.rolepick-panel {
-  display: grid;
-  gap: 14px;
-  padding: 16px;
-  border: var(--rule) solid var(--bone-line);
-  border-radius: var(--radius);
-  background: rgba(255,255,255,.55);
-}
-.rolepick-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+/* ---------- Job Matches ---------- */
 .chip.is-toggle { cursor: pointer; }
 .chip[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
 button.chip[aria-disabled="true"]:hover { border-color: var(--bone-line); }
@@ -917,8 +852,6 @@ button.chip[aria-disabled="true"]:hover { border-color: var(--bone-line); }
 .job-detail a { color: var(--ink); text-underline-offset: 3px; }
 .explain-inline { padding: 16px; border: var(--rule) solid var(--bone-line); border-radius: var(--radius-sm); background: var(--bone); }
 @media (max-width: 640px) {
-  .rolepick-btn { font-size: 14px; padding-left: 16px; }
   .job-top { flex-direction: column-reverse; gap: 8px; }
   .job-acts .btn { flex: 1 1 100%; justify-content: center; }
-  .rolepick-panel { padding: 12px; }
 }

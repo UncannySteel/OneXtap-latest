@@ -1,6 +1,6 @@
 /**
  * Server-side charging, through the real app: POST /api/answer-vault/generate
- * and POST /api/jobs/explain, with fake Supabase and Groq on loopback
+ * (Job Matches' actions are in jobMatchRoute.test.js), with fake Supabase and Groq on loopback
  * (./fakeServices.js). The fake database runs
  * server/lib/generationSpend.js's memory store, the same rules as migration
  * 007's functions; the server's own Supabase store, supabase-js and
@@ -152,12 +152,6 @@ test('migration 007 missing: 503, an error log naming it, and the model is never
       assert.match(res.body.error, /nothing was generated/i);
     }
     assert.equal(modelCalls(), before, 'the model was never called');
-
-    // Explain spends before its analysis too, so it fails closed the same way.
-    groq.state.reply = () => ({ content: JSON.stringify({ fitAnalysis: 'A good fit.', gaps: [], strengths: [] }) });
-    const explain = await post('/api/jobs/explain', who.token, { job: { title: 'Backend Engineer' } });
-    assert.equal(explain.status, 503, 'explain fails closed too');
-    assert.equal(explain.body.fitAnalysis, undefined);
   } finally {
     supabase.options.migrated = true;
     groq.state.reply = defaultReply;
@@ -165,7 +159,7 @@ test('migration 007 missing: 503, an error log naming it, and the model is never
   assert.equal(store.account(who.id).credits, 3);
   assert.deepEqual(txFor(who), []);
   const named = harness.logs.slice(logsBefore).filter((r) => r.level === 'error' && r.msg.includes('supabase/migrations/007_generation_charges.sql'));
-  assert.ok(named.length >= 3, 'each refusal is an error log naming the migration');
+  assert.ok(named.length >= 2, 'each refusal is an error log naming the migration');
 });
 
 test('a generation that fails after its charge gives the credit back, once', async () => {
@@ -350,33 +344,6 @@ test('the client cannot choose what a charge grants', async () => {
   assert.equal(res.body.charge.followUpsLeft, 2);
   const spendCall = supabase.calls.filter((c) => c.path === '/rest/v1/rpc/spend_generation').at(-1);
   assert.equal(spendCall.body.p_free, 2);
-});
-
-test('Explain my fit is charged through the same atomic spend', async () => {
-  const who = account({ credits: 2 });
-  groq.state.reply = () => ({ content: JSON.stringify({ fitAnalysis: 'A good fit.', gaps: [], strengths: ['Python'] }) });
-  let res;
-  try {
-    res = await post('/api/jobs/explain', who.token, { job: { title: 'Backend Engineer' } });
-  } finally {
-    groq.state.reply = defaultReply;
-  }
-  assert.equal(res.status, 200);
-  assert.equal(res.body.fitAnalysis, 'A good fit.');
-  assert.equal(res.body.creditsRemaining, 1);
-  assert.equal(res.body.isPremium, false);
-  const spendCall = supabase.calls.filter((c) => c.path === '/rest/v1/rpc/spend_generation' && c.body.p_user === who.id).at(-1);
-  assert.equal(spendCall.body.p_kind, 'explain');
-  assert.equal(spendCall.body.p_free, 0);
-  assert.deepEqual(txFor(who), [{ userId: who.id, amount: -1, type: 'usage', description: 'Job fit analysis' }]);
-});
-
-test('Explain my fit at zero credits: 403, before the model', async () => {
-  const who = account({ credits: 0 });
-  const before = modelCalls();
-  const res = await post('/api/jobs/explain', who.token, { job: { title: 'Backend Engineer' } });
-  assert.equal(res.status, 403);
-  assert.equal(modelCalls(), before);
 });
 
 test('refundOneCredit() gives back the charge it is handed, once, and nothing without one', async () => {

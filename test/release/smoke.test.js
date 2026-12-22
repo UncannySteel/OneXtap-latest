@@ -132,7 +132,6 @@ test('a GET goes out bare: no body, no Authorization or cookie, redirects not fo
 
 const ORIGIN = 'https://www.onextap.com';
 const health = CHECKS.find((c) => c.path === '/api/health');
-const ingest = CHECKS.find((c) => c.path === '/api/jobs/ingest');
 const privacyRedirect = CHECKS.find((c) => c.expect.redirectTo);
 const notFound = CHECKS.find((c) => c.expect.status === 404);
 const dashboard = CHECKS.find((c) => c.path === '/dashboard/');
@@ -157,13 +156,6 @@ test('judge: a failure never quotes the body or a header value', () => {
   assert.equal(verdict.ok, false);
   assert.ok(!verdict.detail.includes('secret-body-value'));
   assert.ok(!verdict.detail.includes('secret-header'));
-});
-
-test('judge: the cron route answering 503 says CRON_SECRET is unset', () => {
-  assert.equal(judge(ingest, seen({ status: 401, requestId: true }), ORIGIN).ok, true);
-  const unset = judge(ingest, seen({ status: 503, requestId: true }), ORIGIN);
-  assert.equal(unset.ok, false);
-  assert.match(unset.detail, /expected 401, got 503 \(CRON_SECRET is not set/);
 });
 
 test('judge: site pages need 200 and HTML', () => {

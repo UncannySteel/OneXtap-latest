@@ -33,10 +33,10 @@ test.describe('the dashboard: application types', () => {
     await page.goto('/dashboard/');
     await expect(page.locator('#settings-menu [data-bind="email"]')).toHaveText('reader@example.com');
 
-    // Log out is the top bar's own button; the settings menu keeps the rest.
+    // Log out is the top bar's own button, and in the settings menu too.
     await expect(page.getByRole('button', { name: 'Log out' })).toBeVisible();
     await (isMobile ? page.tap('#settings-trigger') : page.click('#settings-trigger'));
-    await expect(page.getByRole('menuitem', { name: 'Manage subscription' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Log out' })).toBeVisible();
     // Not hidden: not in the page at all.
     await expect(page.locator('#type-picker, #settings-menu [role="menuitemradio"]')).toHaveCount(0);
     expect(await page.locator('#nav .nav-link').evaluateAll((links) => links.map((a) => a.getAttribute('aria-label'))))

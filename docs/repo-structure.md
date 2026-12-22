@@ -96,7 +96,9 @@ the Vercel project needs no change.
 │   ├── resumeStore.js         # Local resume library (`onextap_resumes`)
 │   ├── resumeParse.js         # Upload transport: base64 → POST /api/parse-resume → parse
 │   ├── resumeToProfile.js     # Parsed resume → profile fields
-│   ├── jobsApi.js             # Job ranking / explain / pool API client
+│   ├── jobsApi.js             # Explain my fit / Customise CV API client
+│   ├── jobmatch/              # The in-browser matcher: word lists, CV reader, scoring
+│   ├── jobdetail/             # One posting read live from its job board
 │   ├── config.js              # API_URL, DASHBOARD_URL/PATH, SITE_URL, extension id, model
 │   ├── extensionClient.js     # resolveExtensionId / getExtensionInfo / profile sync
 │   ├── profileDefaults.js     # DEFAULT_PROFILE, RACES, VETERAN_STATUS
@@ -149,36 +151,15 @@ the Vercel project needs no change.
 │   ├── index.js               # Entry: load-env first, the app, listen unless VERCEL
 │   ├── app.js                 # Middleware in order (webhook raw body first), routers
 │   ├── routes/                # One express.Router per area; webhook.js is a handler
-│   ├── lib/                   # Route helpers: dodo, gemini, credits, errors, jobRoutes
-│   ├── prompts/               # Prompt text: Answer Studio, resume parsing
+│   ├── lib/                   # Route helpers: dodo, gemini, credits, errors, factGate
+│   ├── prompts/               # Prompt text: Answer Studio, resume parsing, job match
 │   ├── logger.js              # Structured logs, request ids, error middleware
 │   ├── supabase.js            # Service-role admin client + requireAuth middleware
 │   ├── load-env.js            # Loads server/.env regardless of cwd
-│   ├── cronAuth.js            # requireCronSecret — fail-closed, timing-safe
 │   ├── generateLimit.js       # Hourly ceiling on AI drafts per account — fail-open
 │   ├── llmJson.js             # Lenient JSON extraction from model output
 │   ├── groqClient.js          # Groq client + model fallback chain
-│   ├── observability/opik.js  # Tracing wrapper; no-ops with no OPIK_API_KEY
-│   ├── jobs/
-│   │   ├── adapters/          # One per source; fetch() NEVER throws
-│   │   │   ├── index.js       #   the cascade, in order
-│   │   │   ├── adzuna.js      #   keyed; snippet descriptions only
-│   │   │   ├── ats.js         #   Greenhouse / Lever / Ashby boards; full postings
-│   │   │   ├── remotive.js arbeitnow.js remoteok.js jobicy.js himalayas.js
-│   │   │   │                  #   keyless boards
-│   │   │   ├── wellfound.js   #   not in the cascade
-│   │   │   ├── cache.js       #   offline fixtures; OFF in production
-│   │   │   └── httpJson.js    #   shared timeout + status→reason mapping
-│   │   ├── ingest.js          # Daily cron run: budget, cursor, upsert
-│   │   ├── normalizeListing.js# Raw listing → DB row (+ keyword extraction)
-│   │   ├── searchTerms.js     # The occupation taxonomy the ingest cursor walks
-│   │   ├── query.js           # Pool reads; never selects `description`
-│   │   ├── rank.js            # Batched LLM scoring (RANK_BATCH_SIZE)
-│   │   ├── graph.js           # prefilter → rank → gate → reformulate (≤2)
-│   │   ├── rankCache.js       # Result cache + rate limit; memory or Supabase
-│   │   └── prompts/           # Versioned prompt library (index.js owns versions)
-│   ├── data/                  # Gitignored. cache.js expects cached_jobs.json
-│   │                          #   here (synthetic fixtures); it was never committed
+│   ├── observability/opik.js  # Tracing wrapper; nothing uses it today
 │   └── .env                   # Server secrets — gitignored
 ├── test/                      # `npm test` (node --test). NOT under src/, so
 │   │                          #   Vite can never bundle it.
@@ -189,38 +170,15 @@ the Vercel project needs no change.
 ├── scripts/                   # build:release and its manifest rules; the
 │                              #   application types' e2e override; make-icons.mjs
 │                              #   (every icon PNG from one SVG); smoke-prod.mjs;
-│                              #   one-off data repairs (backfills); the job feed's
-│                              #   calibrate-matching.mjs and feed-acceptance.mjs (+ lib/)
-├── collector/                 # Job feed collector (docs/plans/active/job-feed.md):
-│   │                          #   GitHub Actions, daily; writes companies/jobs
-│   ├── run.js runner.js       #   entry (env, wiring) · one run, all injected
-│   ├── sources/               #   one per ATS: fetchBoard + normalize; fetchPosting +
-│   │                          #   postingHtml for /api/feed/job-detail. smartrecruiters.js
-│   │                          #   (wantsKnownJobs) carries unchanged postings
-│   ├── http.js                #   polite client: UA, 2/host, retries, 404 memo
-│   ├── sync.js                #   per-company diff; never deactivates on a failed fetch;
-│   │                          #   embeds new/changed postings (stale embedding_key)
-│   ├── db.js                  #   the only file that talks to Supabase
-│   ├── location.js html.js detect.js seed.js
-│   ├── add-companies.js       #   CLI: careers URL or slug → companies
-│   └── companies.seed.csv     #   ats,slug,name — the boards polled
-├── matching/                  # Job feed extraction (not src/matching/, the fit/rank matcher)
-│   ├── config/                #   data only (JSON, versioned): locations, skills,
-│   │                          #   role_families, seniority, embedding, scoring
-│   ├── skills.js roles.js seniority.js embedText.js scoring.js  # pure: import nothing
-│   └── index.js               #   loads config/ (via import.meta.url, so Vercel bundles
-│                              #   it); createExtractor()
-├── .github/workflows/
-│   └── collect-jobs.yml       # The collector's daily run (21:30 UTC) + manual dispatch
+│                              #   sync-collector.mjs and make-sample-index.mjs
+│                              #   (docs/job-index.md)
 ├── api/index.js               # Vercel serverless entry: re-exports the Express app
 ├── supabase/
 │   ├── schema.sql             # Tables, RLS policies, sign-up trigger
 │   ├── migrations/            # New statements only, for pasting by hand —
 │   │                          #   schema.sql must never be re-run on prod
-│   ├── templates/             # Onextap's auth emails, pasted by hand into
-│   │                          #   Authentication → Emails (README.md says where)
-│   └── functions/embed/       # Edge Function: gte-small embeddings, project secret only
-│                              #   (deployed by hand: functions/README.md)
+│   └── templates/             # Onextap's auth emails, pasted by hand into
+│                              #   Authentication → Emails (README.md says where)
 ├── vite.config.js             # Extension build → dist/
 ├── vite.dashboard.config.js   # Website build  → dist-dashboard/ (dev server on 5173)
 ├── vercel.json                # Runs the website build; rewrites /api/* → api/index.js
@@ -239,8 +197,7 @@ without a deliberate decision.
 ```text
 api/index.js ──► server/index.js ──► server/app.js ──► server/routes/* ──► server/{lib,prompts}/*
                         │                     routes/* and lib/* ──► server/supabase.js
-                        │                                         └──► server/{cronAuth,llmJson,groqClient}.js
-                        │                                         └──► server/jobs/*  ──► server/observability/opik.js
+                        │                                         └──► server/{llmJson,groqClient}.js
                         │
                         └──► server/load-env.js   (must be the FIRST import)
 
@@ -259,6 +216,7 @@ The website (website build), through the @app alias (→ src/):
                                 profileDefaults,fabricationCorpus,coverLetterCredits,
                                 logger}.js
                      └──► @app/matching/index.js
+                     └──► @app/jobmatch/index.js, @app/jobdetail/index.js   (Job Matches only)
                      └──► extension/constants.js   (my-profiles.js: COUNTRIES, DIAL_CODES, GENDERS)
   web/dashboard/site/** ──► web/src/{features,shared,app,pages}/…   (the landing's own
                                                                      pieces, reused)
@@ -283,33 +241,15 @@ Leaf modules in src/:
   src/{config,profileDefaults,answerStudio,autofillSections}.js   (no deps)
 
   src/matching/**        — imports NOTHING outside itself. See rule 10.
+  src/{jobmatch,jobdetail}/** — the same. The collector's repo holds copies of some of
+                          these files (scripts/sync-collector.mjs); this repo is the original.
 
 THE TWO CROSS-BOUNDARY IMPORTS INTO THE SERVER:
 
-  server/routes/{generate,jobRank,jobExplain}.js ──┐
-  server/lib/improveGuard.js ──┤
-  server/jobs/graph.js       ──┼──► src/matching/index.js
-  server/jobs/rank.js        ──┤
-  server/jobs/normalizeListing.js ─┘
+  server/routes/generate.js ──┬──► src/matching/index.js
+  server/lib/improveGuard.js ─┘
 
   server/lib/generationSpend.js ──► src/coverLetterCredits.js   (no deps)
-
-collector/run.js, collector/add-companies.js ──► server/{load-env,logger,supabase}.js
-collector/run.js ──► server/lib/embedClient.js        (imports nothing from server/)
-collector/**  ──► matching/index.js, matching/config/*.json (read with node:fs, never imported)
-                  nothing else outside collector/
-server/routes/feed.js ──► matching/{index,scoring}.js, collector/http.js,
-                          server/lib/{embedClient,feedProfile,jobDetail,feedJobDetail,feedSources}.js
-server/lib/feedSources.js ──► collector/sources/{greenhouse,lever,ashby,smartrecruiters}.js
-                          (fetchPosting, postingHtml)
-server/routes/jobExplain.js ──► server/lib/feedJobDetail.js, collector/html.js (a feed
-                          job's live description, read before the spend)
-                  feed.js, jobExplain.js and server/lib/feed{Sources,JobDetail}.js are
-                  the only importers of collector/ from outside it; never
-                  collector/{sync,runner,db,run}.js
-matching/index.js ──► matching/{skills,roles,seniority,embedText}.js ──► nothing
-matching/scoring.js ──► nothing
-                  nothing under matching/ imports collector/, server/ or src/
 
 extension/background.js   — imports only extension/logger.js and extension/messages/**
                             (which import only extension/profileSync.js, and, for
@@ -328,13 +268,12 @@ public/content.js         — standalone. Imports nothing at all.
    `web/dashboard/js/ws/{answer-studio,cover-letter}.js`, and the landing's
    unauthenticated feedback post in `web/src/app/backend.js`.
 
-   The exception: **`server/` imports `src/matching/index.js`** — from
-   three routers in `server/routes/`, `server/lib/improveGuard.js` and three
-   files under `server/jobs/`. Keyword extraction
-   has to produce byte-identical results on both sides or a job's stored
-   keywords would not match the ones the client scores against, and two copies
-   of a 570-entry lexicon would drift the way the two page scrapers do. So it
-   is imported rather than duplicated, which is only safe because of rule 10.
+   The exception: **`server/` imports pure modules from `src/`**:
+   `src/matching/` (`server/routes/generate.js`, `server/lib/improveGuard.js`,
+   `server/lib/factGate.js`), and for the fact check also `src/corpus.js` and
+   `src/jobmatch/`. Two copies of a word list would drift the way the two page
+   scrapers do, so they are imported rather than duplicated, which is only
+   safe because of rule 10.
 
    The second, since checkpoint 12: **`server/lib/generationSpend.js` imports
    `src/coverLetterCredits.js`**, for the cover-letter re-run key the server
@@ -480,18 +419,12 @@ public/content.js         — standalone. Imports nothing at all.
 | Tables, RLS, triggers | `supabase/schema.sql`, plus a new file in `supabase/migrations/` — that file is what gets pasted; never re-run `schema.sql` against prod |
 | Keyword extraction, scoring, the skill lexicon | `src/matching/` — shared by client *and* server, so rule 10 applies |
 | Resume claim grounding (`corpusRef`) | `src/corpus.js` |
-| A new job board | a file in `server/jobs/adapters/` + one line in its `index.js` |
-| A company for the job feed | `npm run add-companies -- <careers-url-or-slug>`, or a row in `collector/companies.seed.csv` |
-| A new ATS for the job feed | a file in `collector/sources/` + one line in its `index.js`, and the `ats` checks in a new migration |
-| Countries, cities, remote words for the feed | `matching/config/locations.json` (bump `version`) |
-| Skills, role families, seniority words for the feed | `matching/config/{skills,role_families,seniority}.json` (bump `version`; levels are fixed by `jobs_seniority_check`) |
-| Match weights, SIM_LOW / SIM_HIGH, unscored skills | `matching/config/scoring.json` (suggestions: `npm run calibrate-matching`); the SQL is `match_jobs` in migration `011`, mirrored by `matching/scoring.js` |
-| What text a job or resume is embedded from | `matching/config/embedding.json` (a version bump re-embeds every job) and `matching/embedText.js` |
-| The feed's API | `server/routes/feed.js` (+ `server/lib/{feedProfile,jobDetail,feedJobDetail,feedSources,sanitizeJobHtml}.js`) |
-| The roles a user can choose, and the title each leads the match with | `matching/config/role_families.json` (`label`, `target_title`) |
-| Ranking behaviour — batch size, the gate, reformulation | `server/jobs/graph.js` |
-| Prompt wording | `server/jobs/prompts/*.md` — **and bump its version in `index.js`** |
-| What gets traced | `server/observability/opik.js` |
+| Which jobs, companies and job boards the index holds | the collector's own repo: `docs/job-index.md` |
+| Skills, roles, levels and places the matcher knows | `src/jobmatch/data/`, then `scripts/sync-collector.mjs` |
+| Match weights and rules | `src/jobmatch/{score,experience}.js`, `src/jobmatch/data/scoring.js` |
+| Reading a posting from its job board | `src/jobdetail/sources/`, then `scripts/sync-collector.mjs` |
+| Explain my fit and Customise CV | `server/routes/jobMatch.js`, `server/prompts/{explainFit,tailorCv}.js`, `server/lib/factGate.js` |
+| What gets traced | nothing today; `server/observability/opik.js` if that changes (rule 8 first) |
 | A new log line | the logger for that runtime — never `console.*` |
 | A field that must never be logged | the `SECRET_KEY` / `PII_KEY` lists in all four loggers |
 | Redirects, the cron, the build Vercel runs | `vercel.json` |

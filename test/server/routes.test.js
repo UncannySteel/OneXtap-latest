@@ -148,11 +148,11 @@ test('the refund chain: undo_generation() ← the store ← undoGeneration() ←
   // undoGeneration() and refundOneCredit() are called only by the routes that
   // charge, and each of those spends too.
   const callers = filesMatching(/\b(?:undoGeneration|refundOneCredit)\(/).filter((rel) => rel !== 'lib/credits.js');
-  assert.deepEqual(callers, ['routes/generate.js', 'routes/jobExplain.js']);
+  assert.deepEqual(callers, ['routes/generate.js', 'routes/jobMatch.js']);
   assert.match(file('routes/generate.js'), /\bspendGeneration\(/);
-  assert.match(file('routes/jobExplain.js'), /\bchargeOneCredit\(/);
-  // And jobExplain hands each refund the charge it is giving back.
-  for (const call of file('routes/jobExplain.js').match(/refundOneCredit\([^;]*\);/g) || []) {
+  assert.match(file('routes/jobMatch.js'), /\bchargeOneCredit\(/);
+  // And jobMatch hands each refund the charge it is giving back.
+  for (const call of file('routes/jobMatch.js').match(/refundOneCredit\([^;]*\);/g) || []) {
     assert.match(call, /,\s*charge\);$/, `a refund without its charge: ${call}`);
   }
 });

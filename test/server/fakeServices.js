@@ -9,9 +9,9 @@
  *   POST /rest/v1/rpc/undo_generation  memory store (the same rules as the SQL)
  *   GET  /rest/v1/profiles             getProfile()
  *   POST /rest/v1/profiles             getProfile() creating a missing row
- * Anything else (generation_rate_limit, job_listings, credit_transactions)
- * answers PGRST205, "no such table": the hourly limit then fails open and the
- * explain route reads no description, both as they would on a bare project.
+ * Anything else (generation_rate_limit, credit_transactions) answers
+ * PGRST205, "no such table": the hourly limit then fails open, as it would on
+ * a bare project.
  * `options.migrated = false` makes the two functions missing (PGRST202), as
  * on a project where migration 007 was never applied.
  *

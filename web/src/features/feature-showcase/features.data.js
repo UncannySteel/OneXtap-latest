@@ -76,7 +76,7 @@ export var FEATURES = [
         b: 'The account holds your sign-in, your plan and your credits. Your profile is not in it.',
         notes: ['Sign-in, plan and credits', 'No profile data in it'] },
       { icon: 'spark', t: 'AI calls out when asked', m: 'drafts · resumes · matches',
-        b: 'Drafting, reading a resume and ranking job matches send the text they need to our AI providers.',
+        b: 'Drafting, reading a resume and explaining a fit send the text they need to our AI providers.',
         notes: ['Only the text each task needs', 'Only when you ask for it'] },
       { icon: 'shield', t: 'You can see the line', m: 'stated, not implied',
         b: 'What stays on the device and what leaves it is written down rather than left to inference.',

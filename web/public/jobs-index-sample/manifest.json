@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-11T06:00:00.000Z",
+  "extractorVersion": "sample",
+  "rolesVersion": 1,
+  "groups": {
+    "qa": {
+      "file": "jobs-qa.json.gz",
+      "count": 12,
+      "bytes": 1870
+    },
+    "engineering": {
+      "file": "jobs-engineering.json.gz",
+      "count": 12,
+      "bytes": 2012
+    },
+    "data": {
+      "file": "jobs-data.json.gz",
+      "count": 6,
+      "bytes": 1186
+    },
+    "sales": {
+      "file": "jobs-sales.json.gz",
+      "count": 7,
+      "bytes": 1301
+    },
+    "design": {
+      "file": "jobs-design.json.gz",
+      "count": 1,
+      "bytes": 399
+    },
+    "product": {
+      "file": "jobs-product.json.gz",
+      "count": 1,
+      "bytes": 398
+    },
+    "customer": {
+      "file": "jobs-customer.json.gz",
+      "count": 2,
+      "bytes": 583
+    },
+    "marketing": {
+      "file": "jobs-marketing.json.gz",
+      "count": 1,
+      "bytes": 416
+    },
+    "finance": {
+      "file": "jobs-finance.json.gz",
+      "count": 1,
+      "bytes": 395
+    },
+    "people": {
+      "file": "jobs-people.json.gz",
+      "count": 1,
+      "bytes": 376
+    },
+    "other": {
+      "file": "jobs-other.json.gz",
+      "count": 3,
+      "bytes": 697
+    }
+  },
+  "totals": {
+    "jobs": 44,
+    "boards": 10,
+    "boardsOk": 10,
+    "boardsFailed": 0
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "skills": [
+    "Excel",
+    "Financial modeling",
+    "Budgeting",
+    "Forecasting",
+    "GAAP",
+    "NetSuite",
+    "SQL",
+    "Power BI",
+    "Month-end close",
+    "Variance analysis",
+    "FP&A",
+    "Reconciliations",
+    "Financial reporting",
+    "Accounts payable",
+    "Journal entries",
+    "Scenario analysis",
+    "Pivot tables",
+    "Revenue recognition"
+  ],
+  "titles": [
+    "Senior Financial Analyst",
+    "Financial Analyst",
+    "Staff Accountant"
+  ],
+  "yearsExperience": 4,
+  "summary": "Financial Analyst with four years of experience, from staff accounting and month-end close to FP&A for a SaaS business. Builds budgets, forecasts and financial models in Excel, pulls data with SQL from NetSuite and reports variances in Power BI.",
+  "experience": [
+    {
+      "title": "Senior Financial Analyst",
+      "company": "Fakewell Software Inc.",
+      "start": "2025-07",
+      "end": "Present",
+      "bullets": [
+        "Own the USD 38M annual operating budget and rolling 12-month forecast, with revenue forecast accuracy within 3 percent.",
+        "Built a three-statement financial model in Excel used for board scenario analysis and two financing discussions.",
+        "Created Power BI dashboards on SQL queries against NetSuite data that cut monthly reporting preparation from 5 days to 2.",
+        "Present monthly variance analysis to department heads and identified USD 1.2M of annual cost savings."
+      ]
+    },
+    {
+      "title": "Financial Analyst",
+      "company": "Lorem Logistics LLC",
+      "start": "2024-03",
+      "end": "2025-06",
+      "bullets": [
+        "Prepared budgets and monthly forecasts for four cost centres totalling USD 22M.",
+        "Automated the headcount and expense reports with Excel and SQL, saving 12 hours every month.",
+        "Supported pricing decisions with margin analysis across 140 customer contracts.",
+        "Reduced forecast variance from 9 to 4 percent by moving to driver-based planning."
+      ]
+    },
+    {
+      "title": "Staff Accountant",
+      "company": "Samplewood Manufacturing Co.",
+      "start": "2022-12",
+      "end": "2024-02",
+      "bullets": [
+        "Performed month-end close tasks in NetSuite, including journal entries, accruals and bank reconciliations under GAAP.",
+        "Helped bring the close from 9 to 6 business days through a standard reconciliation checklist.",
+        "Reconciled 300 vendor accounts in accounts payable and resolved aged items over 90 days."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "BS",
+      "field": "Accounting",
+      "school": "Example State University",
+      "start": "2018",
+      "end": "2022"
+    }
+  ],
+  "cvText": "CASEY PLACEHOLDER\nChicago, United States | casey.placeholder@example.com | +1 555 010 0003\n\nSUMMARY\nFinancial Analyst with four years of experience, from staff accounting and month-end close to FP&A for a SaaS business. Builds budgets, forecasts and financial models in Excel, pulls data with SQL from NetSuite and reports variances in Power BI.\n\nSKILLS\nFinance: financial modeling, budgeting, forecasting, variance analysis, GAAP, month-end close. Tools: Excel, NetSuite, SQL, Power BI. Reporting: board packs, management dashboards.\n\nEXPERIENCE\nSenior Financial Analyst, Fakewell Software Inc.\n2025-07 - Present\n- Own the USD 38M annual operating budget and rolling 12-month forecast, with revenue forecast accuracy within 3 percent.\n- Built a three-statement financial model in Excel used for board scenario analysis and two financing discussions.\n- Created Power BI dashboards on SQL queries against NetSuite data that cut monthly reporting preparation from 5 days to 2.\n- Present monthly variance analysis to department heads and identified USD 1.2M of annual cost savings.\nEnvironment: Excel, Financial modeling, Budgeting, Forecasting, GAAP, NetSuite, SQL, Power BI, Month-end close, Variance analysis, FP&A, Reconciliations, Financial reporting, Accounts payable.\n\nFinancial Analyst, Lorem Logistics LLC\n2024-03 - 2025-06\n- Prepared budgets and monthly forecasts for four cost centres totalling USD 22M.\n- Automated the headcount and expense reports with Excel and SQL, saving 12 hours every month.\n- Supported pricing decisions with margin analysis across 140 customer contracts.\n- Reduced forecast variance from 9 to 4 percent by moving to driver-based planning.\nEnvironment: Excel, Financial modeling, Budgeting, Forecasting, GAAP, NetSuite, SQL, Power BI, Month-end close, Variance analysis, FP&A, Reconciliations, Financial reporting, Accounts payable.\n\nStaff Accountant, Samplewood Manufacturing Co.\n2022-12 - 2024-02\n- Performed month-end close tasks in NetSuite, including journal entries, accruals and bank reconciliations under GAAP.\n- Helped bring the close from 9 to 6 business days through a standard reconciliation checklist.\n- Reconciled 300 vendor accounts in accounts payable and resolved aged items over 90 days.\nEnvironment: Excel, Financial modeling, Budgeting, Forecasting, GAAP, NetSuite, SQL, Power BI, Month-end close, Variance analysis, FP&A, Reconciliations, Financial reporting, Accounts payable.\n\nEDUCATION\nBS in Accounting, Example State University, 2018 - 2022\n\nCERTIFICATIONS\n- CPA exam candidate (Auditing and Regulation passed)\n\nADDITIONAL DETAILS\nNotice period: 2 weeks. Location preference: Chicago or hybrid.\nLanguages: English (fluent), Spanish (conversational). Interests: board games, running and volunteer tax preparation.\nThis resume is fictional and exists only as a test fixture."
+}

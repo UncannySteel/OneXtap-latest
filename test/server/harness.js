@@ -78,10 +78,6 @@ export const HARNESS_ENV = Object.freeze({
   // Supabase
   SUPABASE_URL: UNREACHABLE_URL,
   SUPABASE_SERVICE_ROLE_KEY: 'harness-dummy-service-role-key',
-  // The embed Edge Function (server/lib/embedClient.js). Unset, so its URL is
-  // derived from SUPABASE_URL (/functions/v1/embed) and a Supabase fake can
-  // serve it.
-  EMBED_URL: undefined,
 
   // Dodo Payments. DODO_PAYMENTS_BASE_URL stays unset: with `environment`
   // also passed, the SDK constructor throws "Ambiguous URL". The guards
@@ -98,7 +94,6 @@ export const HARNESS_ENV = Object.freeze({
   GEMINI_MODEL: undefined,
   GEMINI_FALLBACK_MODEL: undefined,
   GEMINI_PARSE_MODELS: undefined,
-  GEMINI_RANK_MODELS: undefined,
 
   // Groq (groq-sdk reads GROQ_BASE_URL itself)
   GROQ_API_KEY: 'harness-dummy-groq-key',
@@ -125,27 +120,8 @@ export const HARNESS_ENV = Object.freeze({
   OPIK_WORKSPACE: 'harness',
   OPIK_PROJECT_NAME: 'harness',
 
-  // Cron and job ingest
-  CRON_SECRET: 'harness-dummy-cron-secret',
-  ADZUNA_APP_ID: 'harness-dummy-adzuna-id',
-  ADZUNA_APP_KEY: 'harness-dummy-adzuna-key',
-  ADZUNA_COUNTRIES: undefined,
-  ATS_BOARDS: undefined,
-  INGEST_SWEEP_PAGES: undefined,
-  ALLOW_CACHE_SOURCE: 'false',
-
   // Generate rate limit (server/generateLimit.js)
   GENERATE_LIMIT_PER_HOUR: undefined,
-
-  // Ranking tunables
-  RANK_PROVIDER: undefined,
-  RANK_BROADEN: undefined,
-  RANK_BUDGET_MS: undefined,
-  RANK_MAX_LOOPS: undefined,
-  RANK_MIN_SCORE: undefined,
-  RANK_BATCH_SIZE: undefined,
-  RANK_CONCURRENCY: undefined,
-  RANK_MAX_TOKENS: undefined,
 
   // Checkout return URL and the CORS allowlist's first entry
   CLIENT_URL: UNREACHABLE_URL,

@@ -1,0 +1,78 @@
+{
+  "skills": [
+    "Salesforce",
+    "HubSpot",
+    "Outreach",
+    "Gong",
+    "LinkedIn Sales Navigator",
+    "MEDDIC",
+    "Pipeline management",
+    "Quota attainment",
+    "Negotiation",
+    "SaaS sales",
+    "Enterprise sales",
+    "Mid-market sales",
+    "Prospecting",
+    "Forecasting",
+    "Discovery calls",
+    "Account planning",
+    "Cold outreach",
+    "Contract negotiation",
+    "CRM",
+    "Solution selling"
+  ],
+  "titles": [
+    "Senior Account Executive",
+    "Account Executive",
+    "Sales Development Representative"
+  ],
+  "yearsExperience": 6,
+  "summary": "Account Executive with six years of SaaS sales experience, moving from outbound prospecting to closing mid-market and enterprise deals. Consistently above quota using MEDDIC qualification, disciplined pipeline management in Salesforce and multi-threaded negotiation with finance and procurement.",
+  "experience": [
+    {
+      "title": "Senior Account Executive",
+      "company": "Lorem Cloud Ltd",
+      "start": "2024-09",
+      "end": "Present",
+      "bullets": [
+        "Closed GBP 1.9M in new annual recurring revenue in 2025, reaching 118 percent of a GBP 1.6M quota in enterprise accounts.",
+        "Run a pipeline of 3.4x coverage in Salesforce using MEDDIC, with weekly forecast accuracy within 8 percent of the final number.",
+        "Used Gong call reviews to coach two newer Account Executives, lifting their discovery-to-demo conversion from 24 to 37 percent.",
+        "Negotiated multi-year contracts with procurement and finance teams, holding average discount to 9 percent."
+      ]
+    },
+    {
+      "title": "Account Executive",
+      "company": "Placeholder Software Ltd",
+      "start": "2022-07",
+      "end": "2024-08",
+      "bullets": [
+        "Owned the full mid-market cycle from discovery to close, averaging 112 percent of quota over eight quarters.",
+        "Built target account lists with LinkedIn Sales Navigator and ran multi-step Outreach sequences that produced 40 percent of my pipeline.",
+        "Shortened the average sales cycle from 74 to 58 days by involving champions and economic buyers earlier, tracked in HubSpot.",
+        "Won the Q3 2023 top performer award with 14 new logos in the quarter."
+      ]
+    },
+    {
+      "title": "Sales Development Representative",
+      "company": "Fakewell Technologies",
+      "start": "2020-09",
+      "end": "2022-06",
+      "bullets": [
+        "Booked 18 qualified meetings a month through cold calls, email and LinkedIn, against a target of 12.",
+        "Managed leads and activity in HubSpot and Salesforce, keeping lead response time under 15 minutes.",
+        "Handed over 62 opportunities worth GBP 2.1M to Account Executives, 31 percent of which closed won."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "BA",
+      "field": "Business Management",
+      "school": "Example University of London",
+      "start": "2016",
+      "end": "2020"
+    }
+  ],
+  "cvText": "TAYLOR MOCKWELL\nLondon, United Kingdom | taylor.mockwell@example.com | +44 7700 900001\n\nSUMMARY\nAccount Executive with six years of SaaS sales experience, moving from outbound prospecting to closing mid-market and enterprise deals. Consistently above quota using MEDDIC qualification, disciplined pipeline management in Salesforce and multi-threaded negotiation with finance and procurement.\n\nSKILLS\nSales: MEDDIC, solution selling, discovery, negotiation, account planning, forecasting. Tools: Salesforce, HubSpot, Outreach, Gong, LinkedIn Sales Navigator. Segments: mid-market and enterprise SaaS.\n\nEXPERIENCE\nSenior Account Executive, Lorem Cloud Ltd\n2024-09 - Present\n- Closed GBP 1.9M in new annual recurring revenue in 2025, reaching 118 percent of a GBP 1.6M quota in enterprise accounts.\n- Run a pipeline of 3.4x coverage in Salesforce using MEDDIC, with weekly forecast accuracy within 8 percent of the final number.\n- Used Gong call reviews to coach two newer Account Executives, lifting their discovery-to-demo conversion from 24 to 37 percent.\n- Negotiated multi-year contracts with procurement and finance teams, holding average discount to 9 percent.\nEnvironment: Salesforce, HubSpot, Outreach, Gong, LinkedIn Sales Navigator, MEDDIC, Pipeline management, Quota attainment, Negotiation, SaaS sales, Enterprise sales, Mid-market sales, Prospecting, Forecasting.\n\nAccount Executive, Placeholder Software Ltd\n2022-07 - 2024-08\n- Owned the full mid-market cycle from discovery to close, averaging 112 percent of quota over eight quarters.\n- Built target account lists with LinkedIn Sales Navigator and ran multi-step Outreach sequences that produced 40 percent of my pipeline.\n- Shortened the average sales cycle from 74 to 58 days by involving champions and economic buyers earlier, tracked in HubSpot.\n- Won the Q3 2023 top performer award with 14 new logos in the quarter.\nEnvironment: Salesforce, HubSpot, Outreach, Gong, LinkedIn Sales Navigator, MEDDIC, Pipeline management, Quota attainment, Negotiation, SaaS sales, Enterprise sales, Mid-market sales, Prospecting, Forecasting.\n\nSales Development Representative, Fakewell Technologies\n2020-09 - 2022-06\n- Booked 18 qualified meetings a month through cold calls, email and LinkedIn, against a target of 12.\n- Managed leads and activity in HubSpot and Salesforce, keeping lead response time under 15 minutes.\n- Handed over 62 opportunities worth GBP 2.1M to Account Executives, 31 percent of which closed won.\nEnvironment: Salesforce, HubSpot, Outreach, Gong, LinkedIn Sales Navigator, MEDDIC, Pipeline management, Quota attainment, Negotiation, SaaS sales, Enterprise sales, Mid-market sales, Prospecting, Forecasting.\n\nEDUCATION\nBA in Business Management, Example University of London, 2016 - 2020\n\nCERTIFICATIONS\n- MEDDIC Sales Qualification Workshop (completion)\n\nADDITIONAL DETAILS\nNotice period: 3 months. Location preference: London or hybrid. Comfortable with travel to customer sites across the UK and Europe.\nLanguages: English (fluent), French (conversational). Interests: running, mentoring new sales hires and industry meetups.\nThis resume is fictional and exists only as a test fixture."
+}

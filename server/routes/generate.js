@@ -227,7 +227,7 @@ async function generateDraft({ groq, selectedModel, systemInstruction, userConte
 // The server spends for the request before calling the model, and gives the
 // spend back if the generation then fails. Spending first is what stops two
 // concurrent requests from both passing a balance check ("Explain my fit"
-// does the same since B3: server/routes/jobExplain.js).
+// does the same since B3: server/routes/jobMatch.js).
 // Out of credits is a 403 and the model is never called. A spend that cannot
 // be made at all (migration 007 missing, the database down) is a 503 and the
 // model is never called either: this fails closed. The response gains

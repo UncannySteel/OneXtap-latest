@@ -11,7 +11,7 @@
  * unit test would boot a server.
  *
  * So the functions moved here unchanged and the routes import them back
- * (server/routes/resume.js, server/routes/jobExplain.js).
+ * (server/routes/resume.js, server/routes/jobMatch.js).
  * There is one parser in this repo and this is it. If you are about to write a
  * `JSON.parse` with a regex in front of it, use these instead.
  *

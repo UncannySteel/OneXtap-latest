@@ -12,8 +12,7 @@
  * is refused for the rest of its hour, whatever its plan. It is not a price;
  * credits stay what they were.
  *
- * Same shape as ranking's limit (server/jobs/rankCache.js): one row per
- * account, a fixed window, and a read-then-write, so a burst of genuinely
+ * One row per account, a fixed window, and a read-then-write, so a burst of genuinely
  * simultaneous requests can overshoot by its own size. Acceptable for a
  * ceiling. The table is `generation_rate_limit`
  * (supabase/migrations/006_generation_rate_limit.sql).

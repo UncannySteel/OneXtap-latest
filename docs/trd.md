@@ -180,7 +180,7 @@ because the content script and older UI code read that shape.
 ### 4.2 Credits — server only
 
 Nothing client-side computes a balance. The routes that cost a credit
-(`POST /api/answer-vault/generate`, `POST /api/jobs/explain`) spend it before
+(`POST /api/answer-vault/generate`, `POST /api/job-match/*`) spend it before
 calling the model, in one database function (`spend_generation()`,
 migration 007), and give it back if the generation fails. There is no deduct
 or refund route.

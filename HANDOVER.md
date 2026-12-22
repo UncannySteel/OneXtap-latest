@@ -1410,6 +1410,26 @@ scanned: no key-shaped strings, no private findings, only the two
 
 ---
 
+### 2026-12-22: Job Matches replaced
+
+The owner's decision: the page and system of another of their projects replace
+both the AI ranking tab and the unreleased "Matched for you" feed.
+
+- Matching runs in the browser over a static index (`docs/job-index.md`). The
+  index is built by a separate public repo, so this one can stay private.
+- Removed: `server/jobs/`, the job routes and cron, `collector/`, `matching/`,
+  the `embed` Edge Function, and their tests. No database was touched: the old
+  tables are still there, unused (`docs/backend-schema.md` §2.7).
+- New: Customise CV, 1 credit like Explain my fit (`server/routes/jobMatch.js`).
+- Open: the public repo has no home yet, so `vercel.json` has no `/jobs-index/`
+  rewrite and the live page would say the index is not available. The Opik
+  wrapper has no caller left.
+
+Entries above and sections below that describe ranking, ingest or
+`job_listings` are history.
+
+---
+
 ## 1. What was asked, and what was decided
 
 Take the backend repo (`Aiko002/Onextap`) and put it behind the new frontends:
@@ -2008,8 +2028,7 @@ needs them before anything can be tested against real services.
 | File | Holds | From |
 | --- | --- | --- |
 | `.env` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL=http://localhost:3001`, `VITE_DASHBOARD_URL=http://localhost:5173` | `.env.example`, with the dev project's values |
-| `server/.env` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, the Dodo test-mode key, webhook secret and product id, `CLIENT_URL=http://localhost:5173`, `RESEND_API_KEY`, `CRON_SECRET`, `ALLOW_CACHE_SOURCE` | `server/.env.example`, which documents the optional rest |
-| `server/data/cached_jobs.json` | The 40 synthetic job listings, kept untracked by the owner's choice | Copy it from this machine. Without it, 3 unit tests fail and the offline job source is empty |
+| `server/.env` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GROQ_API_KEY`, `GEMINI_API_KEY`, the Dodo test-mode key, webhook secret and product id, `CLIENT_URL=http://localhost:5173`, `RESEND_API_KEY` | `server/.env.example`, which documents the optional rest |
 
 Never commit either `.env` (both are gitignored; CLAUDE.md rule 10).
 
@@ -2061,10 +2080,7 @@ Never commit either `.env` (both are gitignored; CLAUDE.md rule 10).
   (`server/.env.example` says how).
 - **Resend**, to test the feedback form (mind its sandbox limit, in
   `server/.env.example`).
-- **A job pool** for Job Matches: run the ingest once
-  (`curl -H "X-Cron-Secret: <CRON_SECRET>" http://localhost:3001/api/jobs/ingest`),
-  or, on a dev project only, set `ALLOW_CACHE_SOURCE=true` to ingest the
-  fixtures. `GET /api/jobs/meta` shows what the pool holds.
+- **A job index** for Job Matches: `docs/job-index.md` (or the made-up sample).
 
 ### First run
 

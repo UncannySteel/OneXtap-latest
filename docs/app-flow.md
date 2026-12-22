@@ -555,90 +555,32 @@ known limits").
 
 ```text
 Pick a resume from the library (or upload one, as in §3.2)
+        │   roles, skills, years and level are read from it in the browser; each can be edited
+        ▼
+Load the job index: /jobs-index/manifest.json, then its shards (docs/job-index.md)
+        │   kept in IndexedDB, so a second visit downloads only what changed
+        ▼
+Filters, applied at once: roles, countries, remote, posted within, minimum match
         │
         ▼
-Filters: a DRAFT, applied with Apply / Enter (a rank costs LLM calls)
-        │
-        ▼
-POST /api/jobs/rank  (the shared pool; prefilter → LLM batches → gate → up to 2 reformulations)
-        │   hourly limit per account; results cached server-side
-        ▼
-Ranked cards: score band, evidence, matched and missing skills; "Low detail" for
-snippet-only postings; every degraded state says so (keyword-only scoring, partly
-AI-scored, filters broadened, the hourly limit, a thin pool)
-        │
-        ├─ Sort: re-orders what is in hand, no re-rank
-        ├─ Refresh: the one way to ask the same question again
-        └─ Explain my fit ──► POST /api/jobs/explain
-                 the server spends a credit before the analysis (kind
-                 'explain': a "Job fit analysis" credit row and a receipt row
-                 with no follow-ups; Premium free; 403 at 0, 503 without
-                 migration 007), refunds it once if the analysis fails;
-                 reopening an explained job is free
+Match cards: a score out of 100 (title 30, requirements 40, experience 30), what the
+posting asks for that you have and don't have, "N openings" for the same job
+        ├─ Apply ──► the employer's own posting in a new tab (the extension fills it)
+        ├─ View details ──► the posting, live from its job board's public API, rebuilt from
+        │                   an allowlist (js/ui/safe-html.js); gone → says so
+        ├─ Explain my fit ──► POST /api/job-match/explain ┐ 1 credit each; Premium free;
+        ├─ Customise CV ──► POST /api/job-match/tailor    ┘ 403 at 0, 503 without migration 007
+        └─ Cover letter ──► the Cover Letter page, filled from this job
 ```
 
-The last result is kept in memory, keyed by the resume and the applied
-filters, so leaving the page and coming back does not re-rank (a reload
-does). Only the parsed fields the ranker needs, and for Explain the resume
-corpus, leave the device, as request bodies.
+Matching calls no server: `src/jobmatch/` runs in the page and nothing about the
+user is sent. The two paid actions spend before the model call (kind
+`explain`) and refund once if it fails or comes back empty. Their
+results are kept until the page is reloaded, so reopening one is free. A line
+in a customised CV that the resume does not back up is removed, and the panel
+lists what was removed (`server/lib/factGate.js`).
 
-**Rank budget.** A rank sends jobs to Gemini in batches of up to 30
-(`RANK_BATCH_SIZE`), each reply capped at `RANK_MAX_TOKENS` (6,500 since
-2026-10-20; the owner's profile needed ~5,200 for 30 jobs, and 5,000 cut
-it off). With a richer profile a reply can still run out before its last jobs: the
-parser keeps every entry the reply finished (`server/llmJson.js`; before
-2026-10-20 a cut-off reply lost all 30) and the rest are keyword-scored,
-which the cards say ("partly AI-scored"). A clean result is cached for 6 hours, a mostly scored one
-for 30 minutes, a keyword-only one not at all. Real-run timings: 8 to 23 s a
-rank, about 0.4 s from the cache; one "Explain my fit" took 6 s.
-
-### 7.1 Matched for you (the job feed)
-
-Job Matches opens on two tabs: **Matched for you** (the default since Phase 4
-of `docs/plans/active/job-feed.md`) and **AI ranking** (everything above,
-unchanged). The tab is remembered in `dashboard.jobs.tab`.
-
-```text
-Pick a resume from the library (or upload one, as in §3.2)
-        │
-        ├─ GET /api/feed/vocabulary          skill and role labels, levels, countries
-        └─ POST /api/feed/update-match-profile   only when this resume has no profile on the
-                 device yet (or the dictionaries changed): the resume's titles, skills,
-                 summary, experience and text → { skills, role_families, seniority, embedding }
-                 returned, kept in onextap_match_profile, never stored on a server
-        │
-        ▼
-Profile bar: Roles to list (up to 3 of 11; the resume's own are marked), seniority, skills
-        │   "Update profile" → update-match-profile again with the edits. Chosen roles
-        │   are the only ones listed, and their usual job title leads the match text, so
-        │   the semantic score aims at that role; skills still come from the resume.
-        ▼
-Filters (applied at once, no model): minimum match 50–100, countries (start: the
-profile's country, else the browser's region), include remote, remote only,
-posted within 7 / 30 days / any
-        │
-        ▼
-POST /api/feed/match-jobs  (profile + filters; 20 a page, up to 400)
-        │   cards: match % (80+ strong, 65–79 good, 50–64 neutral), matched skills,
-        │   what else it asks for, "N openings" for the same company/title/place
-        ├─ Apply on company site ──► the ATS posting in a new tab (the extension fills it)
-        ├─ View details ──► GET /api/feed/job-detail/:id, live from the ATS, rebuilt
-        │                    from an allowlist (js/ui/safe-html.js); gone → "no longer listed"
-        └─ Why this match? ──► POST /api/jobs/explain with { feedJobId }: the server reads
-                 the live description first (gone: 410, nothing charged), then charges and
-                 explains exactly as Explain my fit does
-```
-
-Failure states say what happened: no resume (the drop zone), a failed build
-(Try again), no job at the minimum (lower it, add a country, turn on remote,
-choose other roles), and the feed not deployed yet (404 or 503: "isn't
-available yet", with a button to AI ranking).
-
-**Not checked on real services.** Exercised against stubs (the e2e spec) and,
-on 2026-12-06, against the real server with a local Supabase Postgres, the
-real `embed` function and live ATS boards (sign-in stubbed). Not against the
-dev or production project, and "Why this match?" only against stubs (no
-model key here).
+Without an index the page says "The job index is not available."
 
 ---
 
@@ -723,7 +665,7 @@ webhook leaves it (since 2026-10-20).
 ## 9. Account settings (dashboard)
 
 The settings menu (the gear at the dock's top right; `web/dashboard/js/settings.js`,
-actions in `main.js`), and Log out, the top bar's button:
+actions in `main.js`); Log out is also the top bar's rightmost button:
 
 - **Change avatar** — an image of up to 5 MB, kept on this device
   (`onextap_avatar_<user id>`). Without one: the Google photo, else initials.
@@ -837,8 +779,6 @@ already tested.
 | `onextap_tutorial_seen` | web | The dashboard's tour, done |
 | `onextap_avatar_<user id>` | web | The avatar chosen on this device |
 | `dashboard.dock` | web | Where the dashboard's dock sits |
-| `dashboard.jobs.tab` | web | Job Matches' open tab: Matched for you or AI ranking |
-| `onextap_match_profile` | web: `localStorage` | Matched for you: each resume's match profile (roles, seniority, skill ids and its embedding) and the edits made to it, and the filters. Cleared on sign-out |
 | `sb-<project ref>-auth-token` | web: `localStorage`; extension: `chrome.storage.local` | The Supabase session |
 | `coverHandoff:<uuid>` | extension: `chrome.storage.session` | A job from the job-page button: 30 minutes or one read, whichever first; gone when the browser closes |
 | `onextap_cover_handoff` | web: the tab's `sessionStorage` | That handoff's id, until the Cover Letter workspace takes it |
@@ -846,7 +786,7 @@ already tested.
 | `credit_transactions` | Postgres | Every credit movement, written by the server only |
 | `generation_allowances` | Postgres | One row per charge: the free follow-ups it bought, for 30 days, and its receipt for a refund (migration 007) |
 | `generation_rate_limit` | Postgres | Drafts counted in the account's current hour (migration 006) |
-| `rank_cache`, `rank_rate_limit` | Postgres | Job Matches' cached results and hourly rank count (migration 002) |
+| `rank_cache`, `rank_rate_limit` | Postgres | Unused since the server's ranking was removed (migration 002) |
 
 The extension's keys in `chrome.storage.local` are listed once, in
 `src/localKeys.js`: what the wipe on account deletion removes (§9).

@@ -19,8 +19,7 @@
  *   API, the Express app (server/app.js)
  *     /api/health          200, an X-Request-Id, {"status":"ok"}
  *     /api/credits         401 with no token: the signed-in routes refuse
- *     /api/jobs/ingest     401 with no secret; 503 means CRON_SECRET is unset
- *                          on the server (server/cronAuth.js)
+ *     /api/me              401 with no token
  *   Site, the static build Vercel serves from dist-dashboard/
  *     /  /dashboard/  /privacy/  /reset-password/    200, HTML
  *     /privacy-policy      a permanent redirect to /privacy/ (vercel.json)
@@ -77,9 +76,8 @@ export const CHECKS = Object.freeze([
   },
   {
     area: 'api',
-    path: '/api/jobs/ingest',
+    path: '/api/me',
     expect: { status: 401, requestId: true },
-    hints: { 503: 'CRON_SECRET is not set on the server' },
   },
   { area: 'site', path: '/', expect: { status: 200, html: true } },
   { area: 'site', path: '/dashboard/', expect: { status: 200, html: true } },

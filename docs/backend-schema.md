@@ -30,7 +30,6 @@ data on the device.**
 | Auth user, email | Supabase `auth.users` | Managed by GoTrue |
 | Credits, premium, Dodo ids | Supabase `public.profiles` | Must be server-owned to be tamper-proof |
 | Credit audit log | Supabase `public.credit_transactions` | Service-role writable only |
-| Public job postings for the job feed | Supabase `public.companies`, `public.jobs` (§2.7) | Public data; collector-written, service role only |
 | Personal details, education, experience | `chrome.storage.local` / `localStorage` | Local-only by design |
 | Saved answers (vault) | same | same |
 | Cover-letter templates and variants | same | same |
@@ -156,23 +155,13 @@ plus a backfill `initial` transaction, and races on the unique PK by
 re-reading on error `23505`. This is what keeps the API working against a
 project where `schema.sql` was applied after users already existed.
 
-### 2.7 Job feed: `companies`, `jobs`, `collector_runs` (migration 010)
+### 2.7 Job tables nothing uses
 
-Written only by the collector (`collector/`, GitHub Actions) with the service
-role; no table is keyed to a user and none holds profile data. Plan:
-[`plans/active/job-feed.md`](plans/active/job-feed.md).
-
-| Table | Rows | Browser access |
-|---|---|---|
-| `companies` | One ATS board: `ats` + `slug` (unique), `is_active`, `consecutive_failures` (off at 5), `last_checked_at`, `last_job_count`, `source` (seed / discovered / manual) | `authenticated` reads; `anon` nothing |
-| `jobs` | One posting: `(company_id, external_id)` unique, title, `location_raw`, `countries` (ISO alpha-2), `remote_type`, `apply_url`, `posted_at`, `role_families` / `seniority` / `skills` (from `matching/config/`, rewritten every run), `embedding_key` (what was embedded; the vector itself is in `job_embeddings`, migration 011, service role only), `content_hash`, `is_active`, `first_seen_at`, `last_seen_at`. **No description**: the text is read, hashed and discarded | `authenticated` reads; `anon` nothing |
-| `collector_runs` | One run: counts, database size and warnings in `notes` | none |
-
-A failed board fetch never touches that board's jobs; a posting missing from a
-successful fetch is set inactive, and `collector_cleanup()` deletes it 7 days
-later (and the oldest active postings above `MAX_ACTIVE_JOBS`).
-`collector_cleanup()` and `collector_db_size_bytes()` are executable by
-`service_role` only.
+Job Matches reads a static index in the browser (`docs/job-index.md`), so no
+code reads or writes `job_listings`, `job_ingest_state`, `rank_cache` or
+`rank_rate_limit` (production and dev), nor `companies`, `jobs`,
+`job_embeddings` or `collector_runs` (dev only: migrations 010 and 011 never
+went to production). None holds profile data. They were left in place.
 
 ---
 
@@ -345,7 +334,7 @@ Authenticated profile; also the cheapest way to pre-flight a token.
 ### No deduct or refund route
 
 Credits are spent inside the request that uses them
-(`POST /api/answer-vault/generate`, `POST /api/jobs/explain`, through
+(`POST /api/answer-vault/generate`, `POST /api/job-match/*`, through
 `spend_generation()`, migration 007) and given back by that route if the
 generation fails. `POST /api/credits/refund` was removed on 2026-10-03, and
 `POST /api/credits/deduct`, a no-op kept for clients from before server-side

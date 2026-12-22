@@ -49,12 +49,7 @@ test('backend call sites use errName, never a bare name, for error classes', () 
   // A bare `name:` here is not a style preference — it silently blanks the only
   // field that says what went wrong.
   for (const rel of [
-    'server/jobs/ingest.js',
-    'server/jobs/adapters/cache.js',
     'server/observability/opik.js',
-    'server/jobs/rank.js',
-    'server/jobs/graph.js',
-    'server/jobs/rankCache.js',
     'server/index.js',
     'server/app.js',
     // What server/index.js held until the B1 split, read as directories so a

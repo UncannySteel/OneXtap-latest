@@ -259,7 +259,7 @@ node scripts/smoke-prod.mjs https://www.onextap.com
 ```
 
 Nine unauthenticated GETs, one PASS/FAIL line each: `/api/health` 200 with an
-`X-Request-Id`, `/api/credits` 401, `/api/jobs/ingest` 401, the four pages 200,
+`X-Request-Id`, `/api/credits` 401, `/api/me` 401, the four pages 200,
 `/privacy-policy` a permanent redirect to `/privacy/`, and an unknown path 404.
 Expect **9/9** — the live site has been on the new build since 2026-11-03. If
 the redirect and 404 checks fail, an older build is answering: stop and find
@@ -526,7 +526,6 @@ Also unsupported and known: autofill inside iframes (embedded Greenhouse).
 | --- | --- |
 | `git push origin …` rejected, non-fast-forward | someone pushed to live. Step 3, fourth case. Never `--force` |
 | Smoke fails `/privacy-policy` and the 404 check | an older build is answering — a deploy did not land, or Vercel is serving a previous one |
-| Smoke fails `/api/jobs/ingest` with 503 | `CRON_SECRET` is unset on the server, not a deploy problem |
 | `build:release` step 5 says "did not write a zip" | the `tar` on `PATH` is GNU tar. Windows: System32's `tar.exe`; Linux: `libarchive-tools` |
 | `npm test` fails loading `src/` modules | Node older than 22.15 |
 | Most route tests fail | `npm run server:install` was not run |

@@ -95,8 +95,8 @@ export {
  * seeing their own start date reported as a fabrication.
  *
  * 3 — ranking gained a hard minimum match score (MIN_MATCH_SCORE in
- * server/jobs/graph.js): jobs below it are no longer returned at all. The
- * ranking cache is keyed on this number (`cacheKey` in server/jobs/rankCache.js),
+ * the server's ranking, since removed): jobs below it are no longer returned at
+ * all. The ranking cache was keyed on this number,
  * so without the bump every user with a warm cache would keep being served the
  * sub-50% list for up to six hours — the exact results the floor exists to
  * remove, and indistinguishable from the floor not working.

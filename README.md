@@ -33,14 +33,14 @@ One origin serves all of it: the landing page at `/`, the dashboard at
   template, same job description). Once the popup has been opened on a job
   page, a "Customize cover letter" button in the cover-letter field takes the
   posting's company, role and description to the dashboard (extension 1.0.4).
-- **Job Matches** (dashboard) — ranks a shared pool of job listings, ingested
-  daily from Adzuna, company ATS boards and keyless job boards, against one of
-  your resumes. "Explain my fit" costs one credit, spent before the analysis
-  and refunded if it fails.
+- **Job Matches** (dashboard) — compares one of your resumes with an index of
+  open jobs, inside the browser. The index is built every night by a separate
+  public repo (`docs/job-index.md`). "Explain my fit" and "Customise CV" cost
+  one credit each, spent before the model call and refunded if it fails.
 - **Premium** — unlimited credits, via Dodo Payments. Cancelling keeps Premium
   until the end of the paid period; the billing portal is Dodo's.
 - **Charging** is the server's: `POST /api/answer-vault/generate` and
-  `POST /api/jobs/explain` spend inside the request, atomically, through
+  `POST /api/job-match/*` spend inside the request, atomically, through
   `spend_generation()` (migration 007), before the model is called, and give
   the spend back on a failure. Every account, Premium included, has an hourly
   ceiling on AI drafts (`GENERATE_LIMIT_PER_HOUR`, default 30).
@@ -78,10 +78,8 @@ Credits are server-managed and never adjusted client-side.
 ├── web/                # The website (plain JS): landing page, dashboard, e2e tests
 ├── server/             # Express API (own package.json): app.js, routes/, lib/, prompts/
 ├── api/index.js        # Vercel serverless entry — re-exports the Express app
-├── collector/          # Job feed collector (GitHub Actions, daily): ATS boards → companies/jobs
-├── matching/config/    # The job feed's dictionaries (JSON, data only)
 ├── supabase/           # schema.sql + hand-applied migrations
-├── scripts/            # build-release.mjs, smoke-prod.mjs, data backfills
+├── scripts/            # build-release.mjs, smoke-prod.mjs, sync-collector.mjs
 ├── test/               # npm test (node --test); test/rules/ holds CLAUDE.md's testable rules
 ├── vite.config.js           # Extension build → dist/
 └── vite.dashboard.config.js # Website build → dist-dashboard/
@@ -101,9 +99,9 @@ the extension's service worker.
 - A [Supabase](https://supabase.com) project
 - A [Dodo Payments](https://app.dodopayments.com) account (for Premium)
 - A [Groq](https://console.groq.com) API key — Answer Studio, cover letters,
-  and the ranking fallback
+  Explain my fit and Customise CV
 - A [Google AI Studio](https://aistudio.google.com/apikey) API key — resume
-  parsing and job ranking
+  parsing, and the fallback for Explain my fit and Customise CV
 
 Both AI keys are needed for the full feature set; neither substitutes for the
 other.
@@ -160,13 +158,10 @@ go here.
 | `DODO_PAYMENTS_ENVIRONMENT` | no | `test_mode` (default) or `live_mode` |
 | `CLIENT_URL` | no | The **site's origin**. Checkout returns to `<CLIENT_URL>/dashboard/?payment=success`; also an allowed CORS origin (default: `https://www.onextap.com`) |
 | `RESEND_API_KEY` | feedback | Sends the Contact page's feedback form by email |
-| `CRON_SECRET` | ingest | Guards `/api/jobs/ingest`; unset, the route answers 503 |
-| `ALLOW_CACHE_SOURCE` | no | Keep `false` in any env that points at a real project |
 | `GENERATE_LIMIT_PER_HOUR` | no | AI drafts per account per hour, Premium included (default `30`; needs migration 006) |
 | `PORT` | no | Server port (default: `3001`) |
 
-`server/.env.example` documents the rest: model choices and fallbacks, the
-job sources (Adzuna, ATS boards), ranking budgets, Opik tracing, and the
+`server/.env.example` documents the rest: model choices and fallbacks, and the
 feedback sender.
 
 ### 4. Supabase auth URLs
@@ -237,51 +232,7 @@ npm run test:e2e         # Website e2e (Playwright), against stubs
 npm run test:e2e:extension  # The extension loaded in Chromium, against stubs
 npm run evals            # Model-quality evals (opt-in; some spend real requests)
 node scripts/smoke-prod.mjs <origin>  # After a deploy: GET-only smoke checks
-npm run collect          # One job feed collector run (needs server/.env's Supabase keys)
-npm run add-companies -- <careers-url-or-slug>  # Add a board to the feed (--dry-run: check only)
 ```
-
-### Job feed collector
-
-`collector/` reads public Greenhouse, Lever, Ashby and SmartRecruiters
-boards into the `companies` and `jobs` tables, once a day from `.github/workflows/collect-jobs.yml` (21:30 UTC, or
-run it by hand from the Actions tab). Each job gets skills, role families and
-a seniority level from the dictionaries in `matching/config/`, which you can
-edit without touching code (bump the file's `version` when you do). Every
-run re-tags every active job, so an edit applies on the next run. The plan, its phases and the decisions
-behind them are in `docs/plans/active/job-feed.md`. To switch it on:
-
-1. Apply `supabase/migrations/010_job_feed.sql` (and record it in
-   `supabase/migrations/README.md`).
-2. Add two repository secrets (Settings → Secrets and variables → Actions):
-   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, the same values as
-   `server/.env`. Optional repository variables: `MAX_ACTIVE_JOBS` (default
-   150000) and `COLLECTOR_BUDGET_MINUTES` (default 40).
-3. The schedule, and the "Run workflow" button, exist only once the workflow
-   file is on the default branch. Before that, run `npm run collect` locally.
-4. For matching (Phase 3): apply `supabase/migrations/011_job_feed_matching.sql`
-   (needs pgvector 0.7 or later; the file says how to check), then deploy the
-   embedding function: `supabase functions deploy embed --no-verify-jwt
-   --project-ref <ref>` (`supabase/functions/README.md`). It needs no secret of
-   its own. Optional repository variables: `EMBED_BATCH` (16),
-   `EMBED_CONCURRENCY` (4), `EMBED_MAX_PER_RUN` (20000), `COLLECTOR_EMBED=off`,
-   and `COLLECTOR_SR_MAX_DETAILS` (400: SmartRecruiters lists no descriptions,
-   so each new or changed posting costs one more call; unchanged ones are
-   carried from the last run and refetched about once a week).
-
-The feed's API is `server/routes/feed.js`: `POST /api/feed/update-match-profile`
-(resume, plus up to 3 roles the user chose → match profile, returned and never
-stored), `POST /api/feed/match-jobs`, `GET /api/feed/job-detail/:id` and
-`GET /api/feed/vocabulary` (skill and role labels for the page). The dashboard
-shows it as Job Matches → **Matched for you**; its "Why this match?" is
-`POST /api/jobs/explain` with a `feedJobId`. Scoring weights live in
-`matching/config/scoring.json`; `npm run calibrate-matching` suggests better
-ones from labelled pairs, and `npm run feed-acceptance` runs the spec's
-end-to-end check against the database in `server/.env`.
-
-Each run records its counts, the database size and any warning in the
-`collector_runs` table. Job descriptions are never stored, only a hash and
-what was extracted from them.
 
 `npm run build:release` refuses unless `.env` holds production's addresses
 (pass or fail per variable, never a value), builds `dist-release/` with a
@@ -302,16 +253,10 @@ serves the Express app as a serverless function.
 ### Testing
 
 - `npm test` — matching and corpus functions, the profile and resume stores,
-  credit rules and charging, server modules (jobs pipeline, logger, cron
-  auth), every route through a harness that serves the real app with dummy
+  credit rules and charging, the job matcher and its index reader, server
+  modules, every route through a harness that serves the real app with dummy
   env and no network (`test/server/harness.js`), the extension's worker and
-  messages, the `CLAUDE.md` rules a test can hold (`test/rules/`), and the
-  job feed collector against saved live ATS responses
-  (`test/collector/`, `test/fixtures/ats/`). With `ONEXTAP_PG_URL` set to a
-  local Supabase Postgres (`docker run -p 54322:5432 -e
-  POSTGRES_PASSWORD=postgres supabase/postgres:15.8.1.085`), it also applies
-  migration 010 there and checks its RLS and grants; it refuses any host but
-  localhost.
+  messages, and the `CLAUDE.md` rules a test can hold (`test/rules/`).
 - `npm run test:e2e` — the landing page and its company pages, and the
   dashboard's cover-letter credits, in Chromium (desktop and phone) and
   WebKit. Sign-in, the feedback form and the API are answered by
@@ -355,8 +300,7 @@ their report to a server log line.
 ## Server API
 
 Every route requires a Supabase JWT in `Authorization: Bearer <token>`, except
-the webhook, the feedback form, the health check, and the ingest route (which
-takes the cron secret).
+the webhook, the feedback form and the health check.
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -365,12 +309,8 @@ takes the cron secret).
 | GET | `/api/verify-premium` | Premium status, re-checked against Dodo, with the renewal date and any scheduled cancellation |
 | POST | `/api/answer-vault/generate` | Answer and cover-letter generation (Groq), charged inside the request (`kind`, `allowanceId`; the reply's `charge`); 403 out of credits, 429 past the hourly ceiling (`GENERATE_LIMIT_PER_HOUR`), 503 without migration 007 |
 | POST | `/api/parse-resume` | Resume → structured profile JSON (Gemini) |
-| GET | `/api/jobs` | Browse the job pool, unranked |
-| GET | `/api/jobs/locations` | Location facets for the pool |
-| GET | `/api/jobs/meta` | What is in the pool, and which sources are failing |
-| POST | `/api/jobs/rank` | Rank the pool against a resume |
-| POST | `/api/jobs/explain` | One job against a resume, in depth: 1 credit, spent first, refunded on a failure. A feed job (`job.feedJobId`) has its live description read first; a job gone from its board is a 410 and costs nothing |
-| GET, POST | `/api/jobs/ingest` | Daily ingest run (Vercel cron; `CRON_SECRET`) |
+| POST | `/api/job-match/explain` | Explain my fit: one job's requirements against a resume. 1 credit, spent first, refunded once if it fails or reads no requirements |
+| POST | `/api/job-match/tailor` | Customise CV: resume sections rewritten for one job, with anything the resume does not back up removed. 1 credit, the same way |
 | POST | `/api/create-checkout-session` | Create a Dodo Payments checkout |
 | POST | `/api/cancel-subscription` | Cancel Premium: at the end of the period if active, at once otherwise |
 | POST | `/api/resume-subscription` | Withdraw a scheduled cancellation |
@@ -421,7 +361,7 @@ that can still bill.
 | "That's the limit of N AI drafts an hour" | The per-account ceiling (`GENERATE_LIMIT_PER_HOUR`, default 30); it lifts within the hour |
 | The reset email's link opens the dashboard or the landing page | Add `<site>/reset-password/` to Supabase's Redirect URLs (setup step 4); the site forwards a stray reset link to the reset page meanwhile |
 | Resume parsing fails | Check `GEMINI_API_KEY`; only PDF and image uploads are supported |
-| Job Matches is empty | The pool is filled by the daily ingest (`/api/jobs/ingest`); check `/api/jobs/meta` |
+| Job Matches says the job index is not available | `/jobs-index/manifest.json` does not answer: `docs/job-index.md` |
 | Feedback form fails | Check `RESEND_API_KEY` (and the sandbox limit noted in `server/.env.example`) |
 | Credits stuck at 0 | Confirm `supabase/schema.sql` ran and `SUPABASE_SERVICE_ROLE_KEY` is the real service role key |
 | Webhook not received | Verify the webhook URL and secret in the Dodo Payments dashboard |

@@ -1,7 +1,7 @@
 /**
  * Spending and giving back credits on the server, for the routes that charge
  * for a generation: POST /api/answer-vault/generate (Answer Studio and cover
- * letters) and POST /api/jobs/explain ("Explain my fit").
+ * letters) and POST /api/job-match/* (Explain my fit, Customise CV).
  *
  * Every spend and every refund is one call to the database's
  * spend_generation() or undo_generation() (migration 007, through

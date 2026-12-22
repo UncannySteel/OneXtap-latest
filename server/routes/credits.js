@@ -29,7 +29,7 @@ router.get('/api/credits', requireAuth, async (req, res) => {
 
 // ------------------------------------------------------------------
 // There is no deduct route. Generations are paid for where they happen:
-// POST /api/answer-vault/generate and POST /api/jobs/explain spend before
+// POST /api/answer-vault/generate and POST /api/job-match/* spend before
 // the model call, atomically (server/lib/credits.js). POST
 // /api/credits/deduct, a no-op kept for clients from before that change,
 // was removed with them in extension 1.0.6.
@@ -45,7 +45,7 @@ router.get('/api/credits', requireAuth, async (req, res) => {
 //
 // Refunds happen inside the server, on the route that charged: see
 // undoGeneration() and refundOneCredit() in server/lib/credits.js, which
-// POST /api/answer-vault/generate and /api/jobs/explain call when a paid
+// POST /api/answer-vault/generate and /api/job-match/* call when a paid
 // generation fails, and which give back only a charge that happened, once. A
 // route that gives credits back must be able to prove what it is giving back.
 // test/server/routes.test.js keeps this one from returning.

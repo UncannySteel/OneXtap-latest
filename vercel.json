@@ -44,11 +44,5 @@
       "source": "/api/(.*)",
       "destination": "/api/index.js"
     }
-  ],
-  "crons": [
-    {
-      "path": "/api/jobs/ingest",
-      "schedule": "0 6 * * *"
-    }
   ]
 }

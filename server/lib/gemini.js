@@ -1,6 +1,6 @@
 /**
  * Gemini over raw fetch: the model chain and callGemini(), shared by resume
- * parsing (server/routes/resume.js) and ranking (server/routes/jobRank.js).
+ * parsing (server/routes/resume.js) and the job-match actions (server/routes/jobMatch.js).
  */
 import { shouldTryFallbackModel } from '../groqClient.js';
 
@@ -23,9 +23,6 @@ const GEMINI_BASE_URL = (process.env.GEMINI_BASE_URL || 'https://generativelangu
 /**
  * Parse a comma-separated model list from the environment.
  *
- * Shared by the two Gemini chains (resume parsing here, ranking further down)
- * so they cannot drift in how they read their own configuration.
- *
  * @param {unknown} raw Comma-separated ids, or nothing.
  * @param {string[]} fallback Used when `raw` yields no usable ids.
  * @returns {string[]} Trimmed, de-duplicated, non-empty ids.
@@ -42,9 +39,7 @@ function modelList(raw, fallback) {
  *
  * Gemini's free tier rations `generateContent` at 20 requests per DAY, PER
  * MODEL. Each id is therefore its own quota bucket and a longer chain is
- * strictly more capacity — the same reasoning that produced GEMINI_RANK_MODELS
- * below. Ranking and parsing share those buckets, so a day of ranking can
- * exhaust the model parsing was about to use.
+ * strictly more capacity.
  *
  * This used to be `[GEMINI_MODEL, GEMINI_FALLBACK_MODEL]`, terminating on
  * `gemini-2.5-pro` — retired for new accounts. Being the LAST link is what

@@ -74,13 +74,8 @@ test('the harness sets or deletes every env var server/ reads', () => {
     }
   }
 
-  // The one dynamic read is rank.js's envInt(name), whose names are collected
-  // above. A new one would hide its names from this test.
-  assert.deepEqual(
-    dynamic.map((d) => d.split('@')[0]),
-    [path.join('jobs', 'rank.js')],
-    `unexpected dynamic process.env[...] reads: ${dynamic.join(', ')}`,
-  );
+  // A dynamic read would hide its names from this test.
+  assert.deepEqual(dynamic, [], `unexpected dynamic process.env[...] reads: ${dynamic.join(', ')}`);
 
   assert.ok(read.size >= 30, `expected to find server env reads, found ${read.size}`);
   const uncovered = [...read].filter((name) => !Object.hasOwn(HARNESS_ENV, name)).sort();

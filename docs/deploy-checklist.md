@@ -334,27 +334,16 @@ Vercel. Set them for the **Production** environment, before §6.
    | `DODO_PAYMENTS_WEBHOOK_KEY` | secret: the live endpoint's signing secret (§5) |
    | `DODO_PAYMENTS_ENVIRONMENT` | `live_mode` |
    | `DODO_PRODUCT_ID` | the live subscription product |
-   | `CRON_SECRET` | secret. Unset, the daily ingest answers 503 (the smoke run checks) |
    | `RESEND_API_KEY` | secret. Unset, the feedback form answers 500 |
    | `CLIENT_URL` | `https://www.onextap.com`: checkout returns to its `/dashboard/`, and it is the first CORS origin. Production's backup has none, and the default is the same value |
-   | `ALLOW_CACHE_SOURCE` | `false`, or unset (the synthetic listings stay out of production) |
 
    Optional (unset, the code's default applies):
-   - Job ingest: `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` (both, or the Adzuna
-     source is off; secret), `ADZUNA_COUNTRIES`, `ATS_BOARDS`,
-     `INGEST_SWEEP_PAGES`.
-   - Models: `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_PARSE_MODELS`,
-     `GEMINI_RANK_MODELS`; `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` (set these two
+   - Models: `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_PARSE_MODELS`;
+     `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` (set these two
      to ids the Groq key can reach: `server/.env.example` says how),
      `GROQ_MAX_TOKENS`, `GROQ_TIMEOUT_MS`, `GROQ_MAX_RETRIES`.
    - The hourly draft ceiling: `GENERATE_LIMIT_PER_HOUR` (default 30).
-   - Ranking: `RANK_PROVIDER`, `RANK_BROADEN`, `RANK_BUDGET_MS`,
-     `RANK_MAX_LOOPS`, `RANK_MIN_SCORE`, `RANK_BATCH_SIZE`,
-     `RANK_CONCURRENCY`, `RANK_MAX_TOKENS`.
    - Feedback mail: `RESEND_FROM_EMAIL`, `FEEDBACK_TO_EMAIL`.
-   - Tracing: `OPIK_API_KEY` (secret; unset, tracing is off and the SDK never
-     loads), `OPIK_WORKSPACE`, `OPIK_PROJECT_NAME`, `OPIK_URL_OVERRIDE`. What
-     Opik keeps is on the privacy page; keep it that way (CLAUDE.md rule 8).
    - Logs: `LOG_LEVEL` (default `info` in production), `LOG_FORMAT` (on
      Vercel the logs are JSON either way).
 
@@ -464,7 +453,7 @@ is in Dodo's **live** dashboard, not test mode.
    status codes, never a header's value or a body (`--api-only` runs the
    three API checks alone). When a line fails:
    - `/api/health`: the API is not up. Read the function's logs in Vercel.
-   - `/api/jobs/ingest` with 503: `CRON_SECRET` is not set (§4).
+   - `/api/me` with anything but 401: the API is up but sign-in checks are not.
    - `/privacy-policy` or the not-found check with 200: the old build still
      answers. Check Domains, and that the deployment was promoted.
 2. **Item 26, by hand** (the script refuses anything but GET):
@@ -508,8 +497,6 @@ is in Dodo's **live** dashboard, not test mode.
    is the signing secret (§5, step 2); a 404 is the endpoint's address; a 500
    makes Dodo deliver again, and the function's log says why (every response
    carries an `X-Request-Id` to search by).
-5. **The next morning**, after 06:00 UTC: Vercel's cron log shows
-   `/api/jobs/ingest` ran and answered 200.
 
 ---
 

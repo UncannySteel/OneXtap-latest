@@ -225,18 +225,13 @@ prefix, which would publish it in the website's code):
 | `DODO_PAYMENTS_WEBHOOK_KEY` | secret: the live webhook's signing secret (step 4) |
 | `DODO_PAYMENTS_ENVIRONMENT` | `live_mode` |
 | `DODO_PRODUCT_ID` | the live subscription product |
-| `CRON_SECRET` | secret. Unset, the daily job ingest answers 503 |
 | `RESEND_API_KEY` | secret. Unset, the feedback form fails |
 | `CLIENT_URL` | `https://www.onextap.com` |
-| `ALLOW_CACHE_SOURCE` | `false`, or unset |
 
-Optional, unset means the code's default: the Adzuna job source
-(`ADZUNA_APP_ID` and `ADZUNA_APP_KEY` together, `ADZUNA_COUNTRIES`),
-`ATS_BOARDS`, `INGEST_SWEEP_PAGES`; model choices (`GEMINI_*_MODEL(S)`,
+Optional, unset means the code's default: model choices (`GEMINI_*_MODEL(S)`,
 `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `GROQ_MAX_TOKENS`, `GROQ_TIMEOUT_MS`,
-`GROQ_MAX_RETRIES`); `GENERATE_LIMIT_PER_HOUR` (default 30); the `RANK_*`
-tuning; `RESEND_FROM_EMAIL`, `FEEDBACK_TO_EMAIL`; tracing (`OPIK_API_KEY` and
-friends; unset, tracing is off); `LOG_LEVEL`, `LOG_FORMAT`.
+`GROQ_MAX_RETRIES`); `GENERATE_LIMIT_PER_HOUR` (default 30);
+`RESEND_FROM_EMAIL`, `FEEDBACK_TO_EMAIL`; `LOG_LEVEL`, `LOG_FORMAT`.
 
 **Leave unset:** `VERCEL`, `NODE_ENV` and `PORT` (Vercel's own),
 `ONEXTAP_SKIP_DOTENV`, and the test overrides `GROQ_BASE_URL`,
@@ -363,7 +358,7 @@ find the log line in Vercel.
 
     Expected: nine `PASS` lines, then `9 checks: 9 passed, 0 failed`. If one fails:
     - `/api/health`: the API is not up. Read the function's logs in Vercel.
-    - `/api/jobs/ingest` answering 503: `CRON_SECRET` is not set (step 3).
+    - `/api/me` answering anything but 401: the API is up but sign-in checks are not.
     - `/privacy-policy` or the not-found check answering 200: the old build still answers. Check Domains, and that the deployment was promoted.
 2. **The old credit-minting route is gone:**
 
@@ -381,7 +376,6 @@ find the log line in Vercel.
     - [ ] With the store extension (1.0.2) installed, save a profile: the dashboard says the extension is out of date, with a link to the store. That is expected until 1.0.4 is out.
     - [ ] Sign out, **Forgot password?** with your own address: the email comes from "Onextap", has the subject and design from step 6, its button points at a `supabase.co` address (not a tracking redirect), and it opens `/reset-password/`. Check spam too: a new sending domain can land there at first.
 4. **The first live webhook:** at the next subscription event, Dodo's live delivery log shows a 2xx for `/api/webhook`. A 400 is the signing secret, a 404 the endpoint's address; a 500 makes Dodo retry, and the function's log says why.
-5. **The next morning**, after 06:00 UTC: Vercel's cron log shows `/api/jobs/ingest` ran and answered 200.
 
 ## If something breaks: rollback
 

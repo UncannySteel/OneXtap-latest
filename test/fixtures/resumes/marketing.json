@@ -1,0 +1,76 @@
+{
+  "skills": [
+    "SEO",
+    "Google Ads",
+    "Paid social",
+    "Google Analytics",
+    "HubSpot",
+    "Email marketing",
+    "Content marketing",
+    "A/B testing",
+    "Meta Ads",
+    "LinkedIn Ads",
+    "Google Search Console",
+    "Semrush",
+    "Marketing automation",
+    "Lead generation",
+    "Campaign management",
+    "Conversion rate optimization",
+    "Copywriting",
+    "Budget management"
+  ],
+  "titles": [
+    "Digital Marketing Manager",
+    "Content and SEO Specialist",
+    "Marketing Coordinator"
+  ],
+  "yearsExperience": 5,
+  "summary": "Marketing Manager with five years of experience growing B2B and e-commerce audiences through SEO, paid search, paid social and email. Runs campaigns end to end in HubSpot and Google Ads, measures them in Google Analytics and improves them with A/B testing.",
+  "experience": [
+    {
+      "title": "Digital Marketing Manager",
+      "company": "Nowhere Goods Inc.",
+      "start": "2024-10",
+      "end": "Present",
+      "bullets": [
+        "Manage a CAD 420K annual budget across Google Ads, Meta Ads and LinkedIn Ads, lowering cost per lead from CAD 58 to CAD 39.",
+        "Led a content marketing programme of 10 articles a month that grew organic sessions by 85 percent in 12 months.",
+        "Ran 30 A/B tests on landing pages and email subject lines, raising demo-request conversion from 2.1 to 3.4 percent.",
+        "Manage two marketing specialists and a freelance writer, and report weekly funnel metrics from Google Analytics to leadership."
+      ]
+    },
+    {
+      "title": "Content and SEO Specialist",
+      "company": "Dummy Dynamics Ltd",
+      "start": "2023-03",
+      "end": "2024-09",
+      "bullets": [
+        "Rebuilt the site keyword strategy with Semrush and Google Search Console, moving 46 pages into the top three results.",
+        "Cut technical SEO errors by 90 percent through audits of page speed, indexing and internal links.",
+        "Wrote and edited 60 blog posts and 4 guides that generated 1,200 leads tracked in HubSpot.",
+        "Built a monthly newsletter reaching 18,000 subscribers with a 31 percent open rate."
+      ]
+    },
+    {
+      "title": "Marketing Coordinator",
+      "company": "Samplewood Retail",
+      "start": "2021-08",
+      "end": "2023-02",
+      "bullets": [
+        "Scheduled and reported on weekly email campaigns in HubSpot, growing the list from 6,000 to 14,000 contacts.",
+        "Managed social media calendars for three channels and supported paid social campaigns with CAD 8K monthly spend.",
+        "Built Google Analytics dashboards that replaced three manual weekly reports."
+      ]
+    }
+  ],
+  "education": [
+    {
+      "degree": "BComm",
+      "field": "Marketing",
+      "school": "Example University of Toronto",
+      "start": "2017",
+      "end": "2021"
+    }
+  ],
+  "cvText": "MORGAN FIXTURE\nToronto, Canada | morgan.fixture@example.com | +1 555 010 0002\n\nSUMMARY\nMarketing Manager with five years of experience growing B2B and e-commerce audiences through SEO, paid search, paid social and email. Runs campaigns end to end in HubSpot and Google Ads, measures them in Google Analytics and improves them with A/B testing.\n\nSKILLS\nChannels: SEO, Google Ads, paid social (Meta, LinkedIn), email marketing, content marketing. Tools: Google Analytics, Google Search Console, HubSpot, Semrush. Methods: A/B testing, conversion rate optimization, budget management.\n\nEXPERIENCE\nDigital Marketing Manager, Nowhere Goods Inc.\n2024-10 - Present\n- Manage a CAD 420K annual budget across Google Ads, Meta Ads and LinkedIn Ads, lowering cost per lead from CAD 58 to CAD 39.\n- Led a content marketing programme of 10 articles a month that grew organic sessions by 85 percent in 12 months.\n- Ran 30 A/B tests on landing pages and email subject lines, raising demo-request conversion from 2.1 to 3.4 percent.\n- Manage two marketing specialists and a freelance writer, and report weekly funnel metrics from Google Analytics to leadership.\nEnvironment: SEO, Google Ads, Paid social, Google Analytics, HubSpot, Email marketing, Content marketing, A/B testing, Meta Ads, LinkedIn Ads, Google Search Console, Semrush, Marketing automation, Lead generation.\n\nContent and SEO Specialist, Dummy Dynamics Ltd\n2023-03 - 2024-09\n- Rebuilt the site keyword strategy with Semrush and Google Search Console, moving 46 pages into the top three results.\n- Cut technical SEO errors by 90 percent through audits of page speed, indexing and internal links.\n- Wrote and edited 60 blog posts and 4 guides that generated 1,200 leads tracked in HubSpot.\n- Built a monthly newsletter reaching 18,000 subscribers with a 31 percent open rate.\nEnvironment: SEO, Google Ads, Paid social, Google Analytics, HubSpot, Email marketing, Content marketing, A/B testing, Meta Ads, LinkedIn Ads, Google Search Console, Semrush, Marketing automation, Lead generation.\n\nMarketing Coordinator, Samplewood Retail\n2021-08 - 2023-02\n- Scheduled and reported on weekly email campaigns in HubSpot, growing the list from 6,000 to 14,000 contacts.\n- Managed social media calendars for three channels and supported paid social campaigns with CAD 8K monthly spend.\n- Built Google Analytics dashboards that replaced three manual weekly reports.\nEnvironment: SEO, Google Ads, Paid social, Google Analytics, HubSpot, Email marketing, Content marketing, A/B testing, Meta Ads, LinkedIn Ads, Google Search Console, Semrush, Marketing automation, Lead generation.\n\nEDUCATION\nBComm in Marketing, Example University of Toronto, 2017 - 2021\n\nCERTIFICATIONS\n- Google Ads Search Certification\n\nADDITIONAL DETAILS\nNotice period: 4 weeks. Location preference: Toronto or hybrid within Ontario.\nLanguages: English (fluent), French (basic). Interests: photography, cycling and volunteering with local small business groups.\nThis resume is fictional and exists only as a test fixture."
+}

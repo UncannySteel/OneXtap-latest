@@ -14,11 +14,7 @@ import formsPassRouter from './routes/formsPass.js';
 import billingRouter from './routes/billing.js';
 import generateRouter from './routes/generate.js';
 import resumeRouter from './routes/resume.js';
-import cronRouter from './routes/cron.js';
-import jobsRouter from './routes/jobs.js';
-import jobRankRouter from './routes/jobRank.js';
-import jobExplainRouter from './routes/jobExplain.js';
-import feedRouter from './routes/feed.js';
+import jobMatchRouter from './routes/jobMatch.js';
 import feedbackRouter from './routes/feedback.js';
 import healthRouter from './routes/health.js';
 
@@ -77,13 +73,10 @@ app.post('/api/webhook', express.raw({ type: 'application/json' }), handleWebhoo
 // one is not cut off first, and tight enough to still be a ceiling.
 app.use('/api/parse-resume', express.json({ limit: '3mb' }));
 
-// The job feed's profile route takes a parsed resume (its cvText alone is up to
-// 60,000 characters) and edits, which does not fit the 100kb default. Same
-// mechanics as above: path-scoped, mounted ahead of the global parser. 300kb
-// is a ceiling, not a target; server/lib/feedProfile.js rejects anything over
-// its own per-field limits. The other two feed routes carry a ~4kb profile or
-// nothing, and keep the default.
-app.use('/api/feed/update-match-profile', express.json({ limit: '300kb' }));
+// Job Matches' AI actions take a parsed resume (its cvText alone is up to
+// 60,000 characters) and a job description, which do not fit the 100kb
+// default. Same mechanics as above: path-scoped, ahead of the global parser.
+app.use('/api/job-match', express.json({ limit: '300kb' }));
 
 // JSON parser for all other routes
 app.use(express.json());
@@ -98,31 +91,7 @@ app.use(billingRouter);
 app.use(generateRouter);
 app.use(resumeRouter);
 
-app.use(cronRouter);
-
-// ==================================================================
-// JOB SEARCH — pool browse, ranking, explanation, and the job feed
-// ==================================================================
-// All of these routes are registered here: after app.use(express.json()) (they
-// read JSON bodies and query strings) and before app.use(errorLogger) (so a
-// throw that escapes a handler still becomes a logged JSON error rather than
-// Express's default HTML stack page). The Dodo webhook's express.raw()
-// registration above express.json() is untouched and must stay that way.
-//
-// EVERY ONE OF THESE ANSWERS WITH JSON WHEN THE DATABASE IS DOWN. Supabase
-// being unreachable is a normal operating condition for a job board —
-// a cold project, a paused instance, a bad key — and the difference between
-// a JSON error and an HTML stack page is the difference between a client that
-// shows "couldn't load jobs, retry" and one that renders a parse error.
-app.use(jobsRouter);
-app.use(jobRankRouter);
-app.use(jobExplainRouter);
-
-// The job feed (Phase 3): /api/feed/update-match-profile, /api/feed/match-jobs
-// and /api/feed/job-detail/:id. Same placement rules as the routes above; the
-// profile route's 300kb body parser is the path-scoped one near the top.
-app.use(feedRouter);
-
+app.use(jobMatchRouter);
 app.use(feedbackRouter);
 app.use(healthRouter);
 

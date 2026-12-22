@@ -12,6 +12,7 @@ import { creditManager } from '@app/creditManager.js';
 import { applicationKey, consumesCredit } from '@app/coverLetterCredits.js';
 import { loadFabricationCorpus } from '@app/fabricationCorpus.js';
 import { getExtensionInfo, sendToExtension } from '@app/extensionClient.js';
+import { takeCoverJob } from './job-actions.js';
 import { log as baseLog } from '@app/logger.js';
 import { fetchOrExplain, requestError } from '@app/requestError.js';
 
@@ -197,7 +198,23 @@ export function mount(body, ctx) {
     handoffEl.hidden = false;
   };
 
+  /** Fills the three fields, and says what is still missing. */
+  function fillFrom(job, where) {
+    const text = (value) => (typeof value === 'string' ? value : '');
+    companyIn.value = text(job.company);
+    roleIn.value = text(job.role);
+    descIn.value = text(job.description);
+    if (errorText) { errorText = ''; renderResult(); }
+    // An application form with no job ad on it (Lever's /apply page, say):
+    // the scrapers leave the description empty rather than send the form.
+    if (descIn.value.trim()) showHandoff('olive', `Filled from ${where}: check it before personalising`);
+    else showHandoff('amber', `Filled the company and role from ${where}, which has no job description on it. Paste the description below to personalise.`);
+    refreshPersonalize();
+  }
+
   async function takeHandoff() {
+    const matched = takeCoverJob(); // "Cover letter" on a Job Matches card
+    if (matched) { fillFrom(matched, 'Job Matches'); return; }
     const id = await ctx.takeCoverHandoff?.(() => alive);
     if (!id || !alive) return;
     const info = await getExtensionInfo();
@@ -220,16 +237,7 @@ export function mount(body, ctx) {
       showHandoff('amber', 'The job page’s details have expired. Click “Customize cover letter” on the job page again, or paste the description below.');
       return;
     }
-    const text = (value) => (typeof value === 'string' ? value : '');
-    companyIn.value = text(job.company);
-    roleIn.value = text(job.role);
-    descIn.value = text(job.description);
-    if (errorText) { errorText = ''; renderResult(); }
-    // An application form with no job ad on it (Lever's /apply page, say):
-    // the scrapers leave the description empty rather than send the form.
-    if (descIn.value.trim()) showHandoff('olive', 'Filled from the job page: check it before personalising');
-    else showHandoff('amber', 'Filled the company and role from the job page, which has no job description on it. Paste the description below to personalise.');
-    refreshPersonalize();
+    fillFrom(job, 'the job page');
   }
 
   // ---------- layout ----------

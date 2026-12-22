@@ -1,0 +1,22 @@
+/* Job Matches view. */
+
+.jm-roles { display: grid; gap: 16px; }
+.jm-role-group { display: grid; gap: 8px; }
+.chip.is-on { border-color: var(--ink); background: var(--ink); color: var(--citrine); }
+.chip.is-on .chip-x { color: inherit; }
+
+/* .switch { display: grid } beats [hidden]; empty regions would add the card gap twice. */
+.jm-cv .switch[hidden] { display: none; }
+.jm-cv > div:empty { display: none; }
+
+.jm-places > summary { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; text-decoration: underline dotted; text-underline-offset: 3px; }
+.jm-places > summary::-webkit-details-marker { display: none; }
+.jm-places[open] { flex-basis: 100%; }
+.jm-places .openings { max-height: 240px; margin-top: 8px; overflow: auto; font-family: var(--ui); }
+
+.jm-k { min-width: 6.5em; color: var(--ash-deep); font-family: var(--mono); font-size: 11px; }
+.jm-missing .tag { background: transparent; }
+
+.jm-error { display: grid; gap: 12px; justify-items: start; }
+
+.results-head { margin-bottom: 14px; }

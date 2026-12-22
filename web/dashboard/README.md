@@ -33,7 +33,7 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 | `js/config.js` | The workspaces (add one here and it gets a button, a dock entry and a `#/<id>` route), the popup's old `?view=` names, and the plans |
 | `js/services.js` | **The backend boundary**: session, sign-in redirect, account, credits, plan and billing portal, avatar, log out, account deletion, extension sync |
 | `js/workspaces.js` | Mounts the workspace for a route from `js/ws/<id>.js` |
-| `js/ws/` | The workspaces: `job-board` (Job Matches: the tabs **Matched for you**, `matched-for-you`, and **AI ranking**, `job-matches`), `my-profiles`, `answer-studio`, `cover-letter`; `fit-explanation` renders an Explain my fit answer for both job tabs |
+| `js/ws/` | The workspaces: `job-board` (loads `job-match`, the Job Matches page, on first visit; its parts are in `js/jobmatch/`, its paid actions in `job-actions`), `my-profiles`, `answer-studio`, `cover-letter` |
 | `js/ui/` | Shared UI: `dom` (the `h()` builder), `controls`, the profile and resume `switchers`, `file-drop`, the `fabrication` notice, `safe-html` (a job description from another company, rebuilt from an allowlist; never `innerHTML`) |
 | `js/subscription.js` | The plan panel: Standard, Pro renewing, Pro ending (with "Keep Pro"), Pro without dates; upgrade, switch, billing |
 | `js/settings.js` | Settings dropdown (keyboard + outside-click handling) |
@@ -57,10 +57,10 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 - **Credits.** One credit buys an answer plus two free improvements (Answer
   Studio; three until 2026-10-20), a cover letter plus one free re-run for the
   same job description (Cover Letter, `@app/coverLetterCredits.js`), or one fit
-  explanation (Job Matches); the free follow-ups last 30 days, and Premium
+  explanation or customised CV (Job Matches); the free follow-ups last 30 days, and Premium
   never pays. The server charges, inside the request
   (`POST /api/answer-vault/generate` with `kind` and the `allowanceId` it
-  granted; `POST /api/jobs/explain`, which spends before its analysis), and
+  granted; `POST /api/job-match/*`, which spend before the model call), and
   gives the charge back when the generation fails. The page only refuses
   early at a balance of 0 and shows what the response's `charge` says: the
   balance, and the follow-ups left, kept with the saved answer or template.
@@ -95,7 +95,7 @@ Instrument Serif for the voice, Instrument Sans for UI, DM Mono for figures.
 
 - Home (`#/`): centred avatar, name, plan tag, one-liner, workspace cards, sized from the viewport's height so the whole view fits the window without scrolling, down to about 540px tall. On load the name rises word by word through masks and the rest follows on a stagger; a card lifts on hover, its citrine edge wipes in and its label rolls into italic.
 - Clicking a workspace routes to `#/<id>`; the profile and buttons animate into the dock (View Transitions API, falls back to an instant switch). The oat workspace sheet is dealt in (`enter`), dealt over the last one (`swap`) or slid away (`leave`); the dock's citrine thumb slides to the open workspace.
-- Top bar: the brand goes home (`#/`); top right, a lightbulb that replays the tour (steps for what's on screen), Feedback, and Log out at the far right. Feedback is a small popover whose Issue and Idea open Contact's feedback window on that subject (`/dashboard/contact/?kind=bug|idea`; any `?kind=` the window offers works on `/contact/` too). Icon buttons show a small label on hover (`data-tip`), the collapsed dock's links too. No footer: Contact and Privacy live at `/dashboard/contact/` and `/dashboard/privacy/`. Settings (account, credits, plan, avatar, delete) is the gear at the dock's top right; on the home view it sits at the stage's top right.
+- Top bar: the brand goes home (`#/`); top right, a lightbulb that replays the tour (steps for what's on screen), Feedback, and Log out at the far right. Feedback is a small popover whose Issue and Idea open Contact's feedback window on that subject (`/dashboard/contact/?kind=bug|idea`; any `?kind=` the window offers works on `/contact/` too). Icon buttons show a small label on hover (`data-tip`), the collapsed dock's links too. No footer: Contact and Privacy live at `/dashboard/contact/` and `/dashboard/privacy/`. Settings (account, credits, plan, avatar, log out, delete) is the gear at the dock's top right; on the home view it sits at the stage's top right.
 - Dock: the sidebar menu at its bottom right docks it left or right, undocks it, collapses it to an icon rail, or makes it a rail that expands over the sheet on hover (or keyboard focus). Drag the dock's top bar to float it anywhere; drop near the left or right edge to re-dock; double-click the bar to toggle.
 - Resize: drag the dock's inner edge (200–480px, capped at half the viewport), or focus it and use the arrow keys / Home / End. Double-click the edge to reset to the default `--dock-w`.
 - Under 760px wide the dock collapses to an icon rail and floating is disabled.

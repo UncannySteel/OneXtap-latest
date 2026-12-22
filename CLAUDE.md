@@ -44,7 +44,7 @@ in extension 1.0.6. The other numbers stay: code and tests cite them. -->
    `localStorage` on the web, synced over `ONEXTAP_SYNC_DATA`. Never to
    Supabase. Local storage is not non-disclosure, and do not write comments
    claiming it is: resume text goes to Gemini and Groq transiently per
-   request, and Opik **retains** the traces it records. A new destination for
+   request. Nothing is traced today. A new destination for
    profile data is an escalation, and the privacy page
    (`web/src/pages/privacy/privacy.html`, served at `/privacy/`) has to say so
    before it ships.
@@ -102,16 +102,13 @@ browser. Say so plainly when you have not.
   `extension/messages/`. Every key written to `chrome.storage.local` is in
   `src/localKeys.js`. An unpacked build is reached only through
   `?extensionId=`: open the dashboard from its popup.
-- In Supabase only `job_listings` (and its cursor, `job_ingest_state`) and
-  the job feed's `companies`, `jobs`, `collector_runs` are not keyed to a
-  user; no table holds profile data (rule 8).
-- Job feed (`docs/plans/active/job-feed.md`): `collector/` runs from GitHub
-  Actions, not Vercel; its dictionaries are `matching/config/*.json`, not
-  `src/matching/`. `/api/feed/*` keeps the match profile stateless (returned
-  to the client, kept in the web's `onextap_match_profile`, never stored);
-  embeddings come from the `embed` Edge Function (`supabase/functions/`),
-  which resume-derived text passes through. The dashboard shows it as Job
-  Matches → Matched for you.
+- Job Matches (`docs/job-index.md`): matching runs in the browser
+  (`src/jobmatch/`) over a static index at `/jobs-index/`, built nightly by a
+  separate public repo. Never name this product there or copy scoring into it.
+  `src/jobmatch/` and `src/jobdetail/` are the originals: after a change, run
+  `scripts/sync-collector.mjs`. Only `/api/job-match/{explain,tailor}` charge.
+- No Supabase table holds profile data (rule 8). The job tables (`job_listings`
+  and the rest: `docs/backend-schema.md` §2.7) are unused.
 - `supabase/schema.sql` is for bootstrapping a fresh project only (it drops
   and recreates `on_auth_user_created`); an existing one gets the numbered
   files in `supabase/migrations/`, by hand in the SQL Editor. That folder's

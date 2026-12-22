@@ -1,7 +1,7 @@
 /**
  * Paying for an AI generation: a follow-up the server granted, nothing on
  * Premium, or one credit. POST /api/answer-vault/generate (Answer Studio and
- * cover letters) and POST /api/jobs/explain spend through here, by way of
+ * cover letters) and POST /api/job-match/* spend through here, by way of
  * server/lib/credits.js.
  *
  * ═══ WHERE THE RULES LIVE ═══

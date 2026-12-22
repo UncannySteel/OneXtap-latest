@@ -45,12 +45,17 @@
         <ul class="sub-list" data-rise>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Writing an answer or personalising a cover letter</strong> sends the question, your draft or template, the job description, a short summary of your profile and the saved answers relevant to the question.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Uploading a resume</strong> sends the whole resume, contact details included, to be sorted into your profile's fields. Our server does not keep the file or its text.</span></li>
-          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Job Matches</strong> sends a summary of your profile (skills, job titles, seniority and years of experience, not your full resume) with the listings being ranked.</span></li>
-          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Matched for you</strong> sends your resume to our server when you build or change your match profile. The server picks out your job titles, seniority and skills, and sends a short summary (your titles, or the roles you chose, with your seniority, skills and resume summary) to Supabase to compute a match fingerprint. The profile and its fingerprint come back to your device and are kept there; each search sends them back. Nothing is stored on our servers.</span></li>
-          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Explain my fit</strong> (on Matched for you, "Why this match?") sends your resume summary and experience with that one job's description.</span></li>
+          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Explain my fit</strong> sends your resume's summary, job titles, skills, experience and education with that one job's description.</span></li>
+          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Customise CV</strong> sends your resume, contact details included, with that one job's description. Our server does not keep either.</span></li>
         </ul>
         <p class="sub-copy" data-rise>
-          That text goes through our server to third-party AI providers, which process it to answer
+          Finding your job matches is not on that list: your resume is compared with the jobs inside
+          your browser, and nothing about you is sent to do it. Opening a job loads its description
+          straight from the employer's job board, which sees your IP address, as it would if you
+          visited the posting.
+        </p>
+        <p class="sub-copy" data-rise>
+          What the features above send goes through our server to third-party AI providers, which process it to answer
           the request. We do not sell, rent or trade any of it, and we do not use it to train models
           of our own. What the providers do with text sent through their APIs is governed by their
           terms, not ours.
@@ -63,12 +68,11 @@
       <div>
         <h2 class="display sub-sec__title" id="privacy-records" data-split>Metadata, not your words.</h2>
         <p class="sub-copy" data-rise>
-          To catch failures, requests to rank job matches and to explain a fit are recorded with
-          Opik, an AI observability service run by Comet. As of this writing those records hold
-          operational metadata only — job counts, search filters, job IDs, success or failure —
-          never the resume, profile or answer text the requests carry. The Onextap team can see
-          them, and uses them only to diagnose and improve the product: never for advertising, and
-          never to build a profile of you. If they are ever to include your text, this page will
+          To catch failures, our server logs each request it gets: the time, which feature was asked
+          for, whether it worked, how long it took and your account's ID. The logs are not for the
+          resume, profile or answer text a request carries, and our logger strips those fields out.
+          The Onextap team uses them only to diagnose and improve the product: never for advertising,
+          and never to build a profile of you. If they are ever to include your text, this page will
           say so first.
         </p>
       </div>
@@ -93,11 +97,10 @@
       <div>
         <h2 class="display sub-sec__title" id="privacy-services" data-split>The services we use.</h2>
         <ul class="sub-list" data-rise>
-          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Supabase</strong> — sign-in, your account, and computing the match fingerprint for Matched for you (nothing is kept).</span></li>
+          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Supabase</strong> — sign-in and your account.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>AI providers</strong> — the AI features described in 02.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Google Sign-In</strong> — only if you choose it; we receive your email and name.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Dodo Payments</strong> — payments and billing.</span></li>
-          <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Opik (Comet)</strong> — the metadata described in 03.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Resend</strong> — account emails and feedback messages.</span></li>
           <li><span class="tick" aria-hidden="true">◆</span> <span><strong>Google Fonts</strong> — this site's typefaces, which shows Google your IP address.</span></li>
         </ul>
