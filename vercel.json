@@ -43,6 +43,10 @@
     {
       "source": "/api/(.*)",
       "destination": "/api/index.js"
+    },
+    {
+      "source": "/jobs-index/:path*",
+      "destination": "https://colombianwhiskey.github.io/tidal-umber/:path*"
     }
   ]
 }

@@ -1421,9 +1421,9 @@ both the AI ranking tab and the unreleased "Matched for you" feed.
   the `embed` Edge Function, and their tests. No database was touched: the old
   tables are still there, unused (`docs/backend-schema.md` §2.7).
 - New: Customise CV, 1 credit like Explain my fit (`server/routes/jobMatch.js`).
-- Open: the public repo has no home yet, so `vercel.json` has no `/jobs-index/`
-  rewrite and the live page would say the index is not available. The Opik
-  wrapper has no caller left.
+- The index went online the same day and `vercel.json` rewrites `/jobs-index/`
+  to it.
+- Open: the Opik wrapper has no caller left.
 
 Entries above and sections below that describe ranking, ingest or
 `job_listings` are history.

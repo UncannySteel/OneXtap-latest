@@ -18,8 +18,8 @@ index stops changing, open the repo's Actions tab and turn it back on.
 ## How the site gets it
 
 - Production: `vercel.json` rewrites `/jobs-index/:path*` to the Pages address,
-  so visitors only see this site. **Not added yet: the public repo has no home.**
-  Until then the page says the index is not available.
+  so visitors only see this site. Without it, or when Pages is down, the page
+  says the index is not available.
 - `VITE_JOBS_INDEX_URL` overrides the address at build time.
 - `?jobsIndex=/some-path/` overrides it for one visit, same origin only.
   `/dashboard/?jobsIndex=/jobs-index-sample/#/job-matches` shows made-up jobs.
