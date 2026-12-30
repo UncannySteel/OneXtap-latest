@@ -26,6 +26,20 @@ index stops changing, open the repo's Actions tab and turn it back on.
 - Locally: run `npm run sweep` in the collector's folder and copy its `out/`
   to `web/public/jobs-index/` (gitignored).
 
+## How a posting gets its country
+
+`src/jobmatch/location.js` reads the location text when the index is built, so a
+change there shows on the site only after the collector has the new file and has
+run. `extractorVersion` in `manifest.json` says which reader built the index
+(`EXTRACTOR_VERSION` in `extract.js`: raise it with such a change).
+
+- A US state code with a ZIP of that state is a US address ("Fort Wayne, IN
+  46802" is not India). The state's ZIP ranges are `us_zips` in
+  `data/locations.js`.
+- A place that names no country is read by its postcode when only one country
+  writes it that way: UK, Canada, or an Indian PIN code written "PIN 635109",
+  "Hosur - 635109" or "635 109". A bare 5- or 6-digit number stays unknown.
+
 ## Changing the word lists
 
 This repo holds the originals. Skill and role ids must match on both sides, or

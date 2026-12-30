@@ -5,7 +5,7 @@ import { parseRequirements } from './requirements.js';
 import { parseLocation } from './location.js';
 import { detectLanguage } from './language.js';
 
-export const EXTRACTOR_VERSION = '1';
+export const EXTRACTOR_VERSION = '2';
 
 const GROUP_OF = new Map(ROLES.map((r) => [r.id, r.group]));
 const str = (v) => (typeof v === 'string' ? v : '');

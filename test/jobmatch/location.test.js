@@ -140,7 +140,7 @@ test('normalizeWorkplace', () => {
 
 test('dictionary integrity', () => {
   assert.equal(typeof config.version, 'number');
-  assert.deepEqual(Object.keys(config).sort(), ['cities', 'countries', 'hybrid_words', 'regions', 'remote_words', 'version']);
+  assert.deepEqual(Object.keys(config).sort(), ['cities', 'countries', 'hybrid_words', 'regions', 'remote_words', 'us_zips', 'version']);
   const codes = Object.keys(config.countries);
   assert.ok(codes.length >= 245, `only ${codes.length} countries`);
   for (const c of codes) assert.match(c, /^[A-Z]{2}$/);
@@ -163,6 +163,14 @@ test('dictionary integrity', () => {
     assert.ok(Object.keys(regions).length > 0);
   }
   assert.equal(Object.keys(config.regions.US).length, 51);
+  assert.deepEqual(Object.keys(config.us_zips).sort(), Object.keys(config.regions.US).sort());
+  const taken = new Set();
+  for (const [state, r] of Object.entries(config.us_zips)) {
+    for (let i = 0; i < r.length; i += 2) {
+      assert.ok(r[i] <= r[i + 1], state);
+      for (let z = r[i]; z <= r[i + 1]; z++) { assert.ok(!taken.has(z), `${z} is in two states`); taken.add(z); }
+    }
+  }
   assert.equal(Object.keys(config.regions.CA).length, 13);
   assert.equal(Object.keys(config.regions.AU).length, 8);
   assert.ok(Object.keys(config.regions.IN).length >= 36);
@@ -210,4 +218,45 @@ test('a stated country wins over city and region readings; noise names no countr
     ['London, Paris, Berlin', ['DE', 'FR', 'GB']],
   ];
   for (const [text, countries] of cases) assert.deepEqual(parseLocation({ text }).countries, countries, text);
+});
+
+const countriesOf = (table) => { for (const [text, want] of table) assert.deepEqual(parseLocation({ text }).countries, want, text); };
+
+test('a US state with its ZIP is a US address, whatever else its words name', () => {
+  countriesOf([
+    ['Fort Wayne, IN 46802', ['US']], ['Fort Wayne, IN 46802 | 41.072014271 | -85.153409544', ['US']],
+    ['216 E 90th Dr., Merrillville, IN 46410', ['US']], ['Toms River, NJ 08753 | 39.97850664 | -74.157051954', ['US']],
+    ['Allentown, PA 18069', ['US']], ['Dover, DE 19901', ['US']], ['Chico CA 95928', ['US']], ['1200 Route 9, Woodbridge NJ 07095', ['US']],
+    ['Lebanon, NH 03766', ['US']], ['Valparaiso, IN 46383', ['US']], ['Cambridge, MA 02138', ['US']], ['Athens, GA 30601', ['US']],
+    ['Boca Raton, FL. 33431', ['US']], ['Iselin, NJ 08830-1234', ['US']], ['Brooklyn, NY, 11232', ['US']], ['Bend, OR 97701', ['US']],
+    ['Delhi Township, OH 45233', ['US']], ['Fort Wayne, IN 46802 • Bengaluru, India', ['IN', 'US']], ['Austin, TX 78701 or Pune, India', ['IN', 'US']],
+  ]);
+});
+
+test('a code and number that are not a US state and its ZIP keep their country', () => {
+  countriesOf([
+    ['Berlin, DE 10115', ['DE']], ['Casablanca, MA 20250', ['MA']], ['Tel Aviv, IL 61107', ['IL']],
+    ['Bangalore, IN', ['IN']], ['Pune, IN • Bangalore, IN', ['IN']], ['IN - Jaipur', ['IN']], ['IN Bangalore', ['IN']], ['Bangalore - IN', ['IN']],
+    ['Remote - IN', ['IN']], ['Bengaluru, Karnataka 560001', ['IN']], ['Hyderabad, IN 500081', ['IN']], ['Munich, Germany 80331', ['DE']],
+  ]);
+});
+
+test('a US state code after a town the dictionary lacks, or one named like a country', () => {
+  countriesOf([
+    ['Evansville IN', ['US']], ['South Bend, IN and St. Joseph, MI', ['US']], ['Mooresville, IN. Fort Wayne, IN.', ['US']],
+    ['Lebanon, IN', ['US']], ['New Lebanon, IN', ['US']], ['Cuba, MO', ['US']], ['Olathe KS', ['US']],
+    ['Lebanon', ['LB']], ['UK, IN', ['GB', 'IN']], ['Beirut, Lebanon', ['LB']], ['Amman, Jordan', ['JO']],
+  ]);
+});
+
+test('a place that names no country is read by a postcode only one country writes', () => {
+  countriesOf([
+    ['Hosur - 635109', ['IN']], ['Hosur PIN 635109', ['IN']], ['Pin code: 635 109', ['IN']], ['Sector 9, Bhiwadi 301 019', ['IN']],
+    ['Unit 4, Fleet GU51 2UJ', ['GB']], ['25 The West Mall, Etobicoke ON M9C 1B8', ['CA']],
+    // written by many countries, or not a postcode at all: left unknown
+    ['77064', []], ['28108 Alcobendas', []], ['Kunshan 215300', []], ['Gstaad (50153)', []], ['Office - 212 555 0100', []],
+    ['Suite 1200', []], ['39.949841 | -74.899914', []],
+  ]);
+  // A named country is never overruled by one.
+  countriesOf([['Singapore - 238801', ['SG']], ['Toronto, Canada M5V 2T6', ['CA']], ['London SW1A 1AA', ['GB']]]);
 });
