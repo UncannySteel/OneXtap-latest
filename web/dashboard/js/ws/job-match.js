@@ -4,7 +4,7 @@ import { fileDrop } from '../ui/file-drop.js';
 import { resumeSwitcher } from '../ui/switchers.js';
 import { storage } from '../util.js';
 import { indexBaseUrl, loadIndex } from '../jobmatch/index-data.js';
-import { PAGE_SIZE, LEVEL_LABELS, experienceLabel, collapseRoles, relatedCounts, defaultCountries, resumeCountries } from '../jobmatch/view-model.js';
+import { PAGE_SIZE, LEVEL_LABELS, experienceLabel, collapseRoles, relatedCounts, defaultCountries, profileCountry, resumeCountries, savedFilters } from '../jobmatch/view-model.js';
 import { rolesPanel } from '../jobmatch/roles.js';
 import { filtersPanel } from '../jobmatch/filters.js';
 import { jobCard } from '../jobmatch/card.js';
@@ -22,9 +22,9 @@ const log = baseLog.child('job-match');
 // the skills, the profile or job text: counts only.
 
 const SOURCE_KEY = 'dashboard.jobmatch.source';
+const FILTERS_KEY = 'dashboard.jobmatch.filters';
 const LEVEL_OPTIONS = [...LEVELS, 'manager'].map((value) => ({ value, label: LEVEL_LABELS[value] || value }));
 const SOURCES = [['resume', 'Resume'], ['profile', 'My Profiles profile']];
-const freshFilters = () => ({ minScore: 50, countries: [], remoteOnly: false, remoteOk: false, postedWithinDays: null });
 
 /** Re-renders a region and puts focus back on the control that had it. */
 function keepFocus(container, render) {
@@ -52,7 +52,9 @@ export function mount(body, ctx) {
   let customs = [];
   let off = new Set();
   let relOn = new Set();
-  let filters = freshFilters();
+  const kept = savedFilters(storage.get(FILTERS_KEY, null));
+  let countriesChosen = kept.countries !== null;   // the reader's own choice, kept over any CV's default
+  let filters = { ...kept, countries: kept.countries ?? [] };
   let counts = null;
   let cards = [];
   let manifest = null;
@@ -262,15 +264,22 @@ export function mount(body, ctx) {
   }
 
   // ---------- filters ----------
+  // Every change the reader makes is kept for the next visit; a CV's default country is not, so it can still follow the CV.
+  function keepFilters(next) {
+    if (next.countries.join() !== filters.countries.join()) countriesChosen = true;
+    filters = next;
+    storage.set(FILTERS_KEY, { ...filters, countries: countriesChosen ? filters.countries : null });
+  }
+
   function renderFilters() {
-    panel = filtersPanel({ filters, onChange: (next) => { filters = next; update(); } });
+    panel = filtersPanel({ filters, onChange: (next) => { keepFilters(next); update(); } });
     panel.setCountryOptions(countryCodes);
     fill(filtersEl, panel.el);
   }
 
   // A button-driven change: the panel keeps its own controls, so it is re-created.
   function setFilters(patch) {
-    filters = { ...filters, ...patch };
+    keepFilters({ ...filters, ...patch });
     renderFilters();
     update();
   }
@@ -286,18 +295,18 @@ export function mount(body, ctx) {
     counts = null;
     editing = false;
     const seq = ++countrySeq;
-    if (input && source === 'resume') {
+    if (input && source === 'resume' && !countriesChosen) {
       // A resume's default countries need the profiles, so the run waits for them and starts with the right countries.
       resumeDefaults(input.text).then((countries) => {
         if (!alive || seq !== countrySeq) return;
-        filters = { ...filters, countries };
+        if (!countriesChosen) filters = { ...filters, countries };
         renderFilters();
         update();
       });
       return;
     }
     if (input) {
-      filters = { ...filters, countries: defaultCountries(input.country, navigator.language) };
+      if (!countriesChosen) filters = { ...filters, countries: defaultCountries(profileCountry(profileStore?.profiles?.[profileId]), navigator.language) };
       renderFilters();
     }
     update();

@@ -1,5 +1,6 @@
 import { matchJobs } from '../../../../src/jobmatch/score.js';
 import { fromProfile } from '../../../../src/jobmatch/candidate.js';
+import { parseLocation } from '../../../../src/jobmatch/location.js';
 import { splitDialCode } from '../../../../src/resumeToProfile.js';
 import { COUNTRIES } from '../../../../extension/constants.js';
 
@@ -72,21 +73,50 @@ export function phoneCountry(text) {
   return null;
 }
 
-// A resume's default countries: the active profile's country once the profile has a name or email,
-// else the resume phone's calling code, else anywhere ([]).
+const typed = (v) => (typeof v === 'string' ? v.trim() : '');
+
+// The country a filled-in profile is in, or null. A profile is filled in once it has a name or email.
+// The editor starts every profile on "United States" and +1, so those two alone say nothing: the typed
+// city, state and postcode decide then, else a calling code that was changed.
+export function profileCountry(profile) {
+  const a = profile && typeof profile === 'object' ? profile.autofillData ?? profile : null;
+  if (![a?.firstName, a?.lastName, a?.email].some(typed)) return null;
+  const { country } = fromProfile(profile);
+  if (country !== 'US') return country;
+  const { city, state, postalCode } = a.address ?? {};
+  const { countries } = parseLocation({ text: `${typed(city)}, ${typed(state)} ${typed(postalCode)}` });
+  if (countries.length) return countries.includes('US') ? 'US' : countries[0];
+  const phone = typed(a.phone);
+  return phoneCountry(phone) ?? (phone && typed(a.countryCode) !== '+1' ? phoneCountry(`${typed(a.countryCode)} ${phone}`) : null);
+}
+
+// A resume's default countries: the active profile's country, else the resume phone's calling code, else anywhere ([]).
 export function resumeCountries(profile, resumeText) {
-  const a = profile && typeof profile === 'object' ? profile.autofillData ?? profile : {};
-  const edited = [a?.firstName, a?.lastName, a?.email].some((v) => typeof v === 'string' && v.trim());
-  const code = (edited ? fromProfile(profile).country : null) ?? phoneCountry(resumeText);
+  const code = profileCountry(profile) ?? phoneCountry(resumeText);
   return code ? [code] : [];
 }
 
+// A profile's default countries: its own, else the browser language's region, else anywhere ([]).
+// Never the US from the language: browsers are set to en-US the world over.
 export function defaultCountries(country, language) {
   if (/^[A-Z]{2}$/.test(country)) return [country];
   try {
     const region = new Intl.Locale(language).maximize().region;
-    return /^[A-Z]{2}$/.test(region) ? [region] : [];
+    return /^[A-Z]{2}$/.test(region) && region !== 'US' ? [region] : [];
   } catch {
     return []; // invalid language tag
   }
+}
+
+/** The filters kept in the browser, made safe to use: anything missing or malformed is its default.
+ *  `countries` is null until the reader has chosen some (or chosen "anywhere", []). */
+export function savedFilters(stored) {
+  const s = stored && typeof stored === 'object' ? stored : {};
+  return {
+    minScore: Number.isInteger(s.minScore) && s.minScore >= 50 && s.minScore <= 100 ? s.minScore : 50,
+    countries: Array.isArray(s.countries) ? [...new Set(s.countries.filter((c) => /^[A-Z]{2}$/.test(c)))] : null,
+    remoteOnly: s.remoteOnly === true,
+    remoteOk: s.remoteOk === true,
+    postedWithinDays: s.postedWithinDays === 7 || s.postedWithinDays === 30 ? s.postedWithinDays : null,
+  };
 }

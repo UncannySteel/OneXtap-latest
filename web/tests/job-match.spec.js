@@ -4,6 +4,7 @@
 import { test, expect } from '@playwright/test';
 import { stubAuth, stubApi } from './stubs.js';
 import { MATCHER_VERSION } from '../../src/matching/index.js';
+import { DEFAULT_PROFILE } from '../../src/profileDefaults.js';
 
 const RESUME = {
   name: 'Ada CV', fileName: 'ada-cv.pdf', fileSize: 2048, mimeType: 'application/pdf',
@@ -38,7 +39,7 @@ const TAILORED = {
   ],
 };
 
-async function open(page, isMobile, { credits = 3, resume = true, index = '/jobs-index-sample/' } = {}) {
+async function open(page, isMobile, { credits = 3, resume = true, index = '/jobs-index-sample/', profile = null } = {}) {
   await stubAuth(page);
   const api = await stubApi(page, { credits });
   const paid = [];
@@ -71,6 +72,7 @@ async function open(page, isMobile, { credits = 3, resume = true, index = '/jobs
   await (isMobile ? page.tap('#loginSubmit') : page.click('#loginSubmit'));
   await expect(page.locator('#loginDoneText')).toHaveText('Signed in as reader@example.com.');
   if (resume) await page.evaluate((r) => localStorage.setItem('onextap_resumes', JSON.stringify({ resumes: { r1: r }, activeResumeId: 'r1' })), RESUME);
+  if (profile) await page.evaluate((p) => localStorage.setItem('onextap_profiles', JSON.stringify(p)), { profiles: { default: { name: 'Default', autofillData: profile } }, activeProfileId: 'default' });
   await page.goto(`/dashboard/?jobsIndex=${index}#/job-matches`);
   return { api, paid, boards };
 }
@@ -98,6 +100,44 @@ test.describe('Job Matches', () => {
     expect(boards).toHaveLength(0);
     expect(api.calls.filter((c) => c.body)).toHaveLength(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test('a chosen country lists only jobs there, remote ones too, and survives a refresh', async ({ page, isMobile }) => {
+    // A profile with a name, its country never touched: the built-in "United States" must not be taken for the reader's.
+    await open(page, isMobile, { profile: { ...DEFAULT_PROFILE, firstName: 'Ada', email: 'ada@example.com' } });
+    const chosen = page.locator('.country-chips .chip');
+    const places = () => page.locator('article.job .job-meta span:nth-child(2)').allTextContents();
+    const count = page.locator('.results-count');
+    const addCountry = page.locator('[data-fid="country-add"]');
+    await expect(page.getByText('Anywhere. Add a country')).toBeVisible();
+    await expect(chosen).toHaveCount(0);
+    await expect.poll(async () => (await places()).includes('Remote')).toBe(true);
+
+    await addCountry.selectOption('GB');
+    await expect(chosen).toHaveText(['United Kingdom']);
+    await expect.poll(async () => { const p = await places(); return p.length > 0 && p.every((x) => /UK/.test(x)); }).toBe(true);
+    const inUk = await count.textContent();
+
+    await page.reload();
+    await expect(chosen).toHaveText(['United Kingdom']);
+    await expect(count).toHaveText(inUk);
+
+    // Remote jobs from elsewhere only once asked for, and that is remembered too, as is a second country.
+    await page.locator('label', { hasText: 'Show remote jobs from other countries' }).click();
+    await expect.poll(async () => (await places()).includes('Remote')).toBe(true);
+    await addCountry.selectOption('DE');
+    await page.reload();
+    await expect(chosen).toHaveText(['United Kingdom', 'Germany']);
+    await expect(page.getByLabel('Show remote jobs from other countries')).toBeChecked();
+    await expect.poll(async () => (await places()).some((p) => /Germany/.test(p))).toBe(true);
+
+    // "Anywhere" is a choice as well.
+    await page.getByRole('button', { name: 'Remove Germany' }).click();
+    await page.getByRole('button', { name: 'Remove United Kingdom' }).click();
+    await page.reload();
+    await expect(page.getByText('Anywhere. Add a country')).toBeVisible();
+    await expect(count).toBeVisible();
+    await expect(chosen).toHaveCount(0);
   });
 
   test("rebuilds an employer's posting without its scripts", async ({ page, isMobile }) => {

@@ -1430,6 +1430,24 @@ Entries above and sections below that describe ranking, ingest or
 
 ---
 
+### 2026-12-30: Job Matches lists the country that was picked
+
+US jobs were listed with India picked, and a refresh dropped the pick.
+
+- The profile editor's built-in "United States" no longer becomes the filter,
+  and neither does an English browser. The Filters card is kept across visits.
+- With a country chosen, jobs that state no country are left out; remote ones
+  need "Show remote jobs from other countries" (`docs/app-flow.md` §7).
+- US "City, ST ZIP" addresses, and towns like "Lebanon, IN", are read as the US;
+  UK, Canadian and Indian postcodes fill in a missing country
+  (`docs/job-index.md`).
+- **Open:** the address reading runs in the collector. Until
+  `node scripts/sync-collector.mjs` has been run, its repo pushed, and the
+  nightly run is done, the index keeps the old countries
+  (`extractorVersion` "1"; the new one is "2").
+
+---
+
 ## 1. What was asked, and what was decided
 
 Take the backend repo (`Aiko002/Onextap`) and put it behind the new frontends:

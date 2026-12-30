@@ -76,8 +76,8 @@ export function matchJobs(jobs, candidate, prefs) {
       seen.add(job.id);
     }
     if (prefs.remoteOnly && job.remote !== 'remote') continue;
-    // a job that states no country is kept
-    if (countries.size && job.countries.length && !job.countries.some((x) => countries.has(x))
+    // With a country chosen, only jobs that name it are kept: one that states no country is not known to be there.
+    if (countries.size && !job.countries.some((x) => countries.has(x))
       && !(job.remote === 'remote' && prefs.remoteOk)) continue;
     if (cutoff && job.posted && job.posted < cutoff) continue;
     const result = scoreWith(c, job);

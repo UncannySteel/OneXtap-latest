@@ -2,8 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   experienceLabel, matchTone, placeOf, collapseRoles, placesOf, placesSummary, relatedCounts, defaultCountries,
-  phoneCountry, resumeCountries,
+  phoneCountry, profileCountry, resumeCountries, savedFilters,
 } from '../../web/dashboard/js/jobmatch/view-model.js';
+import { DEFAULT_PROFILE } from '../../src/profileDefaults.js';
 
 const job = (id, title, roles, extra = {}) => ({
   id, ats: 'greenhouse', slug: 'a', externalId: id, company: 'Acme', title, url: `https://x/${id}`, loc: null,
@@ -64,7 +65,10 @@ test('relatedCounts counts cards, not jobs', () => {
 test('defaultCountries', () => {
   assert.deepEqual(defaultCountries('GB', 'en-IN'), ['GB']);
   assert.deepEqual(defaultCountries(null, 'en-IN'), ['IN']);
-  assert.deepEqual(defaultCountries(null, 'en'), ['US']);
+  // English browsers say en or en-US everywhere, so the language never picks the US; a profile still can.
+  assert.deepEqual(defaultCountries(null, 'en'), []);
+  assert.deepEqual(defaultCountries(null, 'en-US'), []);
+  assert.deepEqual(defaultCountries('US', 'en-IN'), ['US']);
   assert.deepEqual(defaultCountries(null, 'not a tag!!'), []);
   assert.deepEqual(defaultCountries('gb', 'en-IN'), ['IN']);
 });
@@ -90,7 +94,9 @@ test('resumeCountries: the profile once edited, else the phone code, else anywhe
   const cv = 'Sam\nLondon, UK | +91 90000 00002';
   const profile = (autofillData) => ({ name: 'Default', autofillData });
   assert.deepEqual(resumeCountries(profile({ firstName: 'Sam', country: 'United States', address: { country: 'Canada' } }), cv), ['CA']);
-  assert.deepEqual(resumeCountries(profile({ email: 'sam@example.com', country: 'United States' }), cv), ['US']);
+  // "United States" with nothing typed beside it is the editor's default, name or not: the phone decides.
+  assert.deepEqual(resumeCountries(profile({ email: 'sam@example.com', country: 'United States' }), cv), ['IN']);
+  assert.deepEqual(resumeCountries(profile({ email: 'sam@example.com', country: 'United States' }), 'Sam, (555) 010-0003'), []);
   // Never edited (no name or email): its country is the editor's default, so the phone decides.
   assert.deepEqual(resumeCountries(profile({ country: 'United States', address: { country: 'United States' } }), cv), ['IN']);
   assert.deepEqual(resumeCountries(profile({ firstName: 'Sam' }), cv), ['IN']);
@@ -98,4 +104,36 @@ test('resumeCountries: the profile once edited, else the phone code, else anywhe
   // No profile country and no international number: anywhere, whatever places the text names.
   assert.deepEqual(resumeCountries(profile({}), 'Sam\nMarketing Manager, Acme London, UK\n(555) 010-0003'), []);
   assert.deepEqual(resumeCountries(undefined, undefined), []);
+});
+
+test('profileCountry: a filled-in profile only, and the default "United States" only when something typed agrees', () => {
+  const us = { country: 'United States', countryCode: '+1' };
+  const at = (address, rest = {}) => ({ firstName: 'Sam', ...us, ...rest, address: { country: 'United States', city: '', state: '', postalCode: '', ...address } });
+  const table = [
+    [structuredClone(DEFAULT_PROFILE), null],
+    [{ ...DEFAULT_PROFILE, firstName: 'Sam', email: 'sam@example.com' }, null],
+    [at({}, { phone: '98765 43210' }), null],
+    [at({ city: 'Austin', state: 'TX' }), 'US'],
+    [at({ city: 'Fort Wayne', state: 'IN', postalCode: '46802' }), 'US'],
+    [at({ city: 'Pune' }), 'IN'],
+    [at({}, { phone: '98765 43210', countryCode: '+91' }), 'IN'],
+    [at({}, { phone: '+1 510 555 0147' }), 'US'],
+    [at({ country: 'India' }), 'IN'],
+    [{ ...at({ country: 'India' }), firstName: ' ' }, null],
+    [{ autofillData: at({ country: 'Canada' }) }, 'CA'],
+    [{ firstName: 'Sam', ...us, address: null }, null],
+    [null, null], [undefined, null], ['x', null], [{}, null],
+  ];
+  for (const [profile, want] of table) assert.equal(profileCountry(profile), want, JSON.stringify(profile));
+});
+
+test('savedFilters: a saved choice comes back, anything else is its default', () => {
+  const fresh = { minScore: 50, countries: null, remoteOnly: false, remoteOk: false, postedWithinDays: null };
+  for (const junk of [null, undefined, 'x', 7, [], {}, { minScore: '80', countries: 'IN', remoteOnly: 1, remoteOk: 'yes', postedWithinDays: 9 }, { minScore: 10 }, { minScore: 101 }]) {
+    assert.deepEqual(savedFilters(junk), fresh, JSON.stringify(junk));
+  }
+  const chosen = { minScore: 75, countries: ['IN', 'GB'], remoteOnly: true, remoteOk: true, postedWithinDays: 7 };
+  assert.deepEqual(savedFilters(JSON.parse(JSON.stringify(chosen))), chosen);
+  assert.deepEqual(savedFilters({ countries: [] }).countries, []);   // "anywhere", chosen
+  assert.deepEqual(savedFilters({ countries: ['IN', 'IN', 'india', 5, null] }).countries, ['IN']);
 });

@@ -561,7 +561,7 @@ Load the job index: /jobs-index/manifest.json, then its shards (docs/job-index.m
         │   kept in IndexedDB, so a second visit downloads only what changed
         ▼
 Filters, applied at once: roles, countries, remote, posted within, minimum match
-        │
+        │   the Filters card is kept in this browser (dashboard.jobmatch.filters) and survives a refresh
         ▼
 Match cards: a score out of 100 (title 30, requirements 40, experience 30), what the
 posting asks for that you have and don't have, "N openings" for the same job
@@ -572,6 +572,15 @@ posting asks for that you have and don't have, "N openings" for the same job
         ├─ Customise CV ──► POST /api/job-match/tailor    ┘ 403 at 0, 503 without migration 007
         └─ Cover letter ──► the Cover Letter page, filled from this job
 ```
+
+**Countries.** Until the reader picks one, the starting country is the filled-in
+profile's, else the resume phone's calling code, else anywhere. The profile
+editor's built-in "United States" is not taken for a choice: it counts only when
+the typed city, state or postcode agrees, or the number starts +1. With a country chosen, only jobs that
+name it are listed, remote ones too; jobs that state no country are left out.
+"Show remote jobs from other countries" adds remote jobs from elsewhere,
+including those that name no country. A picked country (or "anywhere") stays when
+the CV changes.
 
 Matching calls no server: `src/jobmatch/` runs in the page and nothing about the
 user is sent. The two paid actions spend before the model call (kind

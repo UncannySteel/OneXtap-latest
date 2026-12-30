@@ -62,7 +62,8 @@ export function filtersPanel({ filters, onChange }) {
           h('button.chip-x', { type: 'button', 'aria-label': `Remove ${countryName(code)}`, 'data-fid': `country-x-${code}`,
             onclick: () => { emit({ countries: current.countries.filter((c) => c !== code) }); renderCountries(); } }, ico('x', 11)))))
         : h('p.muted', null, 'Anywhere. Add a country to list only jobs there.'),
-      options.length > 0 && add);
+      options.length > 0 && add,
+      current.countries.length > 0 && h('p.f-hint', null, 'Only jobs that name a chosen country are listed. Remote jobs from elsewhere have their own switch below.'));
     if (fid) countriesEl.querySelector(`[data-fid="${fid}"]`)?.focus();
   }
   renderCountries();

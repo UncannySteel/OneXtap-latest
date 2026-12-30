@@ -107,7 +107,8 @@ test('location filter', () => {
   // columns: remoteOk true, true + remoteOnly, false, false + remoteOnly
   const table = {
     inOffice: [1, 0, 1, 0], inRemote: [1, 1, 1, 1], usRemote: [1, 1, 0, 0],
-    remoteNoCountry: [1, 1, 1, 1], usOffice: [0, 0, 0, 0], unknown: [1, 0, 1, 0],
+    // no country stated: never taken for the chosen one; a remote one is "from elsewhere", behind its switch
+    remoteNoCountry: [1, 1, 0, 0], usOffice: [0, 0, 0, 0], unknown: [0, 0, 0, 0],
   };
   [[true, false], [true, true], [false, false], [false, true]].forEach(([remoteOk, remoteOnly], col) => {
     assert.deepEqual(kept({ remoteOk, remoteOnly }), Object.keys(table).filter((k) => table[k][col]), `remoteOk ${remoteOk}, remoteOnly ${remoteOnly}`);
